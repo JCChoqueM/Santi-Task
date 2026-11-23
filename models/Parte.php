@@ -33,20 +33,21 @@ class Parte extends ActiveRecord
 
     /**
      * Máquina de estados de una parte (equivale a doRevisar de app.js).
-     * aprobar: hecha -> aprobada | devolver: hecha -> pendiente | reabrir: aprobada -> pendiente
+     * aprobar: hecha|pendiente -> aprobada (el tutor puede aprobar aunque el alumno no la haya marcado)
+     * devolver: hecha -> pendiente | reabrir: aprobada -> pendiente
      */
     public function transicionar(string $accion, int $tutorId, string $comentario = ''): void
     {
         $reglas = [
-            'aprobar'  => ['hecha',    'aprobada', 'Solo se aprueba lo que el alumno marcó como hecho.'],
-            'devolver' => ['hecha',    'pendiente', 'Solo se devuelve lo que está por revisar.'],
-            'reabrir'  => ['aprobada', 'pendiente', 'Solo se reabre una parte aprobada.'],
+            'aprobar'  => [['pendiente', 'hecha'], 'aprobada', 'Esta parte ya está aprobada.'],
+            'devolver' => [['hecha'],              'pendiente', 'Solo se devuelve lo que está por revisar.'],
+            'reabrir'  => [['aprobada'],           'pendiente', 'Solo se reabre una parte aprobada.'],
         ];
         if (!isset($reglas[$accion])) {
             throw new \InvalidArgumentException('Acción no válida.');
         }
         [$desde, $hacia, $mensaje] = $reglas[$accion];
-        if ($this->estado !== $desde) {
+        if (!in_array($this->estado, $desde, true)) {
             throw new \DomainException($mensaje);
         }
 

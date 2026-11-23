@@ -3,15 +3,23 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
 (function () {
   const cont = document.querySelector('#tareas');
   const fTutelado = document.querySelector('#f-tutelado');
-  const fRevisar = document.querySelector('#f-revisar');
+  const fEstado = document.querySelector('#f-estado');
   let tareas = [];
+  let estado = 'porRevisar';       // al abrir o recargar siempre empieza en «Por revisar»
+  const abiertas = new Set();      // tareas desplegadas: se recuerdan en memoria; al recargar la página todas vuelven contraídas
+
+  const FILTROS = {
+    todas: () => true,
+    porRevisar: (t) => t.partes.some((p) => p.estado === 'hecha'),
+    pendientes: (t) => t.partes.some((p) => p.estado === 'pendiente'),
+    completas: (t) => t.progreso.completa,
+  };
 
   activarCierres();
 
   async function cargar() {
     const q = new URLSearchParams();
     if (fTutelado.value) q.set('tutelado', fTutelado.value);
-    if (fRevisar.checked) q.set('porRevisar', '1');
     const data = await get('/api/tareas?' + q);
     tareas = data.tareas || [];
     pintar();
@@ -24,6 +32,9 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
         <input type="text" class="com" placeholder="Comentario (opcional)" maxlength="500" aria-label="Comentario">
         <button class="btn-prim" data-act="aprobar" data-id="${p.id}">Aprobar</button>
         <button class="btn-sec" data-act="devolver" data-id="${p.id}">Devolver</button>`;
+    } else if (p.estado === 'pendiente') {
+      // El tutor puede aprobar aunque el alumno no la haya marcado como hecha
+      acciones = `<button class="btn-prim" data-act="aprobar" data-id="${p.id}">Aprobar</button>`;
     } else if (p.estado === 'aprobada') {
       acciones = `<button class="btn-link" data-act="reabrir" data-id="${p.id}">Reabrir</button>`;
     }
@@ -33,35 +44,75 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
       ${com}<div class="parte-acc">${acciones}</div></li>`;
   }
 
+  function pintarContadores() {
+    for (const k of Object.keys(FILTROS)) {
+      const n = fEstado.querySelector(`[data-n="${k}"]`);
+      if (n) n.textContent = tareas.filter(FILTROS[k]).length;
+    }
+  }
+
   function pintar() {
-    if (!tareas.length) {
+    pintarContadores();
+    const visibles = tareas.filter(FILTROS[estado]);   // el servidor ya las envía de la más nueva a la más antigua
+    if (!visibles.length) {
       cont.innerHTML = '<p class="vacio">No hay tareas para mostrar.</p>';
       return;
     }
-    cont.innerHTML = tareas.map((t) => {
+    cont.innerHTML = visibles.map((t) => {
       const pr = t.progreso;
-      const estado = pr.completa
+      const porRev = t.partes.filter((p) => p.estado === 'hecha').length;
+      const estadoTxt = pr.completa
         ? '<span class="badge-done">Completada</span>'
         : `<span class="prog">${pr.ok} de ${pr.total} partes</span>`;
+      const rev = porRev ? `<span class="est est-hecha">${porRev} por revisar</span>` : '';
       const venc = t.vencida ? '<span class="venc">Vencida</span>' : '';
-      return `<article class="tarea-card" data-url="${esc(t.url)}">
-        <header>
-          <div><h4>${esc(t.titulo)}</h4>
+      return `<details class="tarea-card${t.vencida ? ' vencida' : ''}" data-url="${esc(t.url)}"${abiertas.has(t.url) ? ' open' : ''}>
+        <summary class="cab">
+          <div class="cab-titulo"><h4>${esc(t.titulo)}</h4>
           <p class="meta">${t.fecha_limite ? 'Para el ' + fmtFecha(t.fecha_limite) : 'Sin fecha'} ${venc}</p></div>
-          ${estado}
-        </header>
-        ${t.descripcion ? `<p class="desc">${esc(t.descripcion)}</p>` : ''}
-        ${barra(t.partes)}
-        <ul class="partes">${t.partes.map(pintarParte).join('')}</ul>
-        <footer>
-          <button class="btn-link" data-act="editar">Editar</button>
-          <button class="btn-link" data-act="duplicar">Duplicar</button>
-          <button class="btn-link" data-act="historial">Historial</button>
-          <button class="btn-link peligro" data-act="eliminar">Eliminar</button>
-        </footer>
-      </article>`;
+          <div class="cab-estado">${rev}${estadoTxt}</div>
+        </summary>
+        <div class="cuerpo">
+          ${t.descripcion ? `<p class="desc">${esc(t.descripcion)}</p>` : ''}
+          ${barra(t.partes)}
+          <ul class="partes">${t.partes.map(pintarParte).join('')}</ul>
+          <footer>
+            ${pr.completa ? '' : '<button class="btn-prim" data-act="completar">Completado</button>'}
+            <button class="btn-link" data-act="editar">Editar</button>
+            <button class="btn-link" data-act="duplicar">Duplicar</button>
+            <button class="btn-link" data-act="historial">Historial</button>
+            <button class="btn-link peligro" data-act="eliminar">Eliminar</button>
+          </footer>
+        </div>
+      </details>`;
     }).join('');
   }
+
+  // Recuerda qué tareas están abiertas (el evento toggle no burbujea: se escucha en captura)
+  cont.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.matches?.('details.tarea-card')) return;
+    d.open ? abiertas.add(d.dataset.url) : abiertas.delete(d.dataset.url);
+  }, true);
+
+  // ---- Filtro por estado (no se guarda: al recargar vuelve a «Por revisar») ----
+  function marcarEstado(nuevo) {
+    estado = nuevo;
+    fEstado.querySelectorAll('[data-estado]').forEach((x) => {
+      const on = x.dataset.estado === estado;
+      x.classList.toggle('activo', on);
+      x.setAttribute('aria-checked', on);
+    });
+  }
+
+  fEstado.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-estado]');
+    if (!b) return;
+    marcarEstado(b.dataset.estado);
+    pintar();
+  });
+
+  marcarEstado(estado);
 
   // ---- Revisar partes ----
   async function revisar(btn, accion) {
@@ -124,6 +175,14 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
     const url = b.closest('.tarea-card')?.dataset.url;
 
     if (['aprobar', 'devolver', 'reabrir'].includes(act)) return revisar(b, act);
+    if (act === 'completar') {
+      if (!confirm('¿Marcar como aprobadas todas las partes de esta tarea?')) return;
+      b.disabled = true;
+      const r = await post('/api/tarea/completar', { url });
+      toast(r.ok ? 'Tarea completada' : r.mensaje, !r.ok);
+      if (r.ok) cargar(); else b.disabled = false;
+      return;
+    }
     if (act === 'editar') return abrirEditar(url);
     if (act === 'duplicar') {
       formDup.reset();
@@ -142,6 +201,5 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
   });
 
   fTutelado.addEventListener('change', cargar);
-  fRevisar.addEventListener('change', cargar);
   cargar();
 })();

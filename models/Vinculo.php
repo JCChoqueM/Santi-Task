@@ -30,15 +30,21 @@ class Vinculo extends ActiveRecord
         self::$db->query("DELETE FROM vinculos WHERE tutor_id = {$tutor} AND tutelado_id = {$tutelado} LIMIT 1");
     }
 
-    /** @return Usuario[] */
-    public static function tutoresDe(int $tutelado): array
+    /** Cambia el tutor responsable del tutelado (tutelados.creado_por). */
+    public static function cambiarResponsable(int $tutelado, int $tutor): void
     {
-        return Usuario::SQL("SELECT u.* FROM usuarios u JOIN vinculos v ON v.tutor_id = u.id WHERE v.tutelado_id = {$tutelado}");
+        self::$db->query("UPDATE tutelados SET creado_por = {$tutor} WHERE id = {$tutelado} LIMIT 1");
     }
 
-    /** @return Usuario[] */
+    /** @return Tutor[] */
+    public static function tutoresDe(int $tutelado): array
+    {
+        return Tutor::SQL("SELECT t.* FROM tutores t JOIN vinculos v ON v.tutor_id = t.id WHERE v.tutelado_id = {$tutelado}");
+    }
+
+    /** @return Tutelado[] */
     public static function tuteladosDe(int $tutor): array
     {
-        return Usuario::SQL("SELECT u.* FROM usuarios u JOIN vinculos v ON v.tutelado_id = u.id WHERE v.tutor_id = {$tutor} ORDER BY u.nombre");
+        return Tutelado::SQL("SELECT a.* FROM tutelados a JOIN vinculos v ON v.tutelado_id = a.id WHERE v.tutor_id = {$tutor} ORDER BY a.nombre");
     }
 }

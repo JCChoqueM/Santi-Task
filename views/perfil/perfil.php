@@ -12,7 +12,7 @@
          <input type="text" id="nombre" name="nombre" value="<?= s($usuario->nombre) ?>" placeholder="Tu Nombre">
       </div>
 
-      <?php if ($usuario->rol === 'tutor'): ?>
+      <?php if ($esTutor): ?>
       <div class="campo">
          <label for="email">Email</label>
          <input type="text" id="email" name="email" value="<?= s($usuario->email ?? '') ?>" placeholder="Tu email">

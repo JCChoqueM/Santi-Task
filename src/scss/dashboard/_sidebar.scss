@@ -89,3 +89,18 @@
     }
   }
 }
+
+// Contador de invitaciones pendientes junto a «Tutelados»
+.insignia-num {
+  display: inline-block;
+  min-width: 2rem;
+  margin-left: 0.5rem;
+  padding: 0 0.6rem;
+  border-radius: 99px;
+  background: v.$naranja;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 2rem;
+  text-align: center;
+}

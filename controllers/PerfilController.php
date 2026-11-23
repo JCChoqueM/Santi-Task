@@ -2,7 +2,8 @@
 
 namespace Controllers;
 
-use Model\Usuario;
+use Model\Tutelado;
+use Model\Tutor;
 use MVC\Router;
 
 class PerfilController
@@ -14,47 +15,55 @@ class PerfilController
         return is_string($v) ? $v : '';
     }
 
+    /** Carga la cuenta de la sesión: el rol decide la tabla (tutores o tutelados). */
+    private static function cuentaActual(): Tutor|Tutelado
+    {
+        $cuenta = $_SESSION['rol'] === 'tutor'
+            ? Tutor::find((int) $_SESSION['id'])
+            : Tutelado::find((int) $_SESSION['id']);
+        if (!$cuenta) {
+            // La cuenta ya no existe: se cierra la sesión
+            $_SESSION = [];
+            header('Location: /');
+            exit;
+        }
+        return $cuenta;
+    }
+
     public static function perfil(Router $router)
     {
         isAuth();
         $alertas = [];
-        $usuario = Usuario::find((int) $_SESSION['id']);
+        $usuario = self::cuentaActual();
+        $esTutor = $usuario instanceof Tutor;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
             // El tutelado solo puede cambiar su nombre; el alias no se edita
             $usuario->nombre = trim(self::texto('nombre'));
-            if ($usuario->rol === 'tutor') {
+            if ($esTutor) {
                 $usuario->email = trim(self::texto('email'));
             }
 
-            $alertas = $usuario->rol === 'tutor'
-                ? $usuario->validar_perfil()
-                : (function () use ($usuario) {
-                    if (!$usuario->nombre) {
-                        Usuario::setAlerta('error', 'El Nombre es Obligatorio');
-                    } elseif (mb_strlen($usuario->nombre) > 100) {
-                        Usuario::setAlerta('error', 'El nombre es demasiado largo (máximo 100 caracteres)');
-                    }
-                    return Usuario::getAlertas();
-                })();
+            $alertas = $usuario->validar_perfil();
 
             if (empty($alertas)) {
-                $existe = $usuario->rol === 'tutor' ? Usuario::where('email', $usuario->email) : false;
+                $existe = $esTutor ? Tutor::where('email', $usuario->email) : false;
                 if ($existe && (int) $existe->id !== (int) $usuario->id) {
-                    Usuario::setAlerta('error', 'Email no válido, el email pertenece a otra cuenta');
+                    Tutor::setAlerta('error', 'Email no válido, el email pertenece a otra cuenta');
                 } else {
                     $usuario->guardar();
                     $_SESSION['nombre'] = $usuario->nombre;
-                    Usuario::setAlerta('exito', 'Guardado Correctamente');
+                    Tutor::setAlerta('exito', 'Guardado Correctamente');
                 }
-                $alertas = Usuario::getAlertas();
+                $alertas = Tutor::getAlertas();
             }
         }
 
         $router->render('perfil/perfil', [
             'titulo' => 'Perfil',
             'usuario' => $usuario,
+            'esTutor' => $esTutor,
             'alertas' => $alertas,
         ]);
     }
@@ -66,7 +75,7 @@ class PerfilController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
-            $usuario = Usuario::find((int) $_SESSION['id']);
+            $usuario = self::cuentaActual();
             // Solo estas dos entradas; no se usa sincronizar($_POST) para no aceptar otros campos
             $usuario->password_actual = self::texto('password_actual');
             $usuario->password_nuevo = self::texto('password_nuevo');
@@ -77,12 +86,12 @@ class PerfilController
                     $usuario->password = $usuario->password_nuevo;
                     $usuario->hashPassword();
                     if ($usuario->guardar()) {
-                        Usuario::setAlerta('exito', 'Password Actualizado Correctamente');
+                        Tutor::setAlerta('exito', 'Password Actualizado Correctamente');
                     }
                 } else {
-                    Usuario::setAlerta('error', 'Password Incorrecto');
+                    Tutor::setAlerta('error', 'Password Incorrecto');
                 }
-                $alertas = Usuario::getAlertas();
+                $alertas = Tutor::getAlertas();
             }
         }
 

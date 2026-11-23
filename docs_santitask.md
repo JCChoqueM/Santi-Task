@@ -151,7 +151,7 @@ Hay dos roles, `tutor` y `tutelado` (`usuarios.rol`). El permiso sobre cada tare
 | RF-05 | Recuperar la contraseña de un tutor con un enlace que caduca en 1 hora                                             | Media     | `LoginController::olvide` y `reestablecer`, `Usuario::crearTokenRecuperacion` |
 | RF-06 | Crear un tutelado: el sistema genera su alias (nombre y número) y el tutor fija su contraseña inicial             | Alta      | `TutorController::crear_tutelado`, `Usuario::generarAlias`                |
 | RF-07 | Restablecer la contraseña de un tutelado                                                                           | Media     | `TutorController::reset_password`                                         |
-| RF-08 | Vincular a otro tutor con un tutelado y desvincularlo; solo el responsable quita a otros                           | Media     | `TutorController::vincular` y `desvincular`, `Vinculo`                    |
+| RF-08 | Invitar a otro tutor (debe aceptar), quitarlo o salir; el responsable se traspasa con aceptación y, si sale, elige relevo; el único tutor puede eliminar al tutelado | Media     | `TutorController::vincular`, `desvincular`, `proponer_responsable`, `responder_invitacion`, `cancelar_invitacion`, `eliminar_tutelado`; `Vinculo`, `Invitacion` |
 | RF-09 | Asignar una tarea a un tutelado vinculado, con título, descripción, fecha límite y una o más partes (máximo 50)     | Alta      | `TareaController::crear`, `views/tutor/nueva-tarea.php`, `nueva-tarea.js` |
 | RF-10 | Editar una tarea y sus partes (añadir, renombrar, reordenar y quitar)                                              | Media     | `TareaController::actualizar`                   |
 | RF-11 | Duplicar una tarea a otros tutelados del tutor, con las partes en pendiente                                        | Baja      | `TareaController::duplicar`                                               |
@@ -939,7 +939,11 @@ flowchart TB
 | POST      | `/api/tutelado`         | `TutorController::crear_tutelado`       | Tutor                     | Crear tutelado                       |
 | POST      | `/api/tutelado/password`| `TutorController::reset_password`       | Tutor vinculado           | Restablecer su contraseña            |
 | POST      | `/api/vinculo`          | `TutorController::vincular`             | Tutor vinculado           | Vincular a otro tutor                |
-| POST      | `/api/vinculo/eliminar` | `TutorController::desvincular`          | Tutor vinculado           | Quitar un vínculo                    |
+| POST      | `/api/vinculo/eliminar` | `TutorController::desvincular`          | Tutor vinculado           | Quitar un vínculo (no vale para que el responsable salga) |
+| POST      | `/api/vinculo/responsable` | `TutorController::proponer_responsable` | Responsable             | Proponer nuevo responsable (`salir=1`: relevo, el que propone sale al aceptarse) |
+| POST      | `/api/tutelado/eliminar` | `TutorController::eliminar_tutelado`   | Único tutor               | Eliminar al tutelado con sus tareas  |
+| POST      | `/api/invitacion/responder` | `TutorController::responder_invitacion` | Tutor invitado         | Aceptar o rechazar una invitación    |
+| POST      | `/api/invitacion/cancelar` | `TutorController::cancelar_invitacion` | Quien la envió o el responsable | Cancelar una invitación pendiente |
 
 *Una ruta que no existe responde 404 con la vista `404`. Las páginas protegidas redirigen a `/` sin sesión o con el rol equivocado; la API responde JSON con código 403.*
 
@@ -959,7 +963,11 @@ Todos los POST llevan el campo `csrf` (o la cabecera `X-CSRF-Token`); sin él re
 | `POST /api/parte/revisar`        | `id`, `accion` (`aprobar`, `devolver`, `reabrir`), `comentario`    | `{ tipo: "exito", progreso: {ok, total, completa} }`                                 |
 | `POST /api/tutelado`             | `nombre`, `curso`, `password`                                      | `{ tipo: "exito", nombre, alias, password }` (la contraseña solo se devuelve aquí)   |
 | `POST /api/tutelado/password`    | `id`, `password`                                                   | `{ tipo: "exito", mensaje }`                                                         |
-| `POST /api/vinculo`              | `tutelado_id`, `correo`                                            | `{ tipo: "exito", mensaje }`                                                         |
+| `POST /api/vinculo`              | `tutelado_id`, `correo`                                            | `{ tipo: "exito", mensaje }` (crea una invitación; no vincula hasta que se acepte)     |
+| `POST /api/vinculo/responsable`  | `tutelado_id`, `tutor_id`, `salir` (opcional, `1`)                 | `{ tipo: "exito", mensaje }`                                                         |
+| `POST /api/tutelado/eliminar`    | `tutelado_id`                                                      | `{ tipo: "exito", mensaje }`                                                         |
+| `POST /api/invitacion/responder` | `id`, `aceptar` (`1` o `0`)                                        | `{ tipo: "exito", mensaje }`                                                         |
+| `POST /api/invitacion/cancelar`  | `id`                                                               | `{ tipo: "exito", mensaje }`                                                         |
 | `POST /api/vinculo/eliminar`     | `tutelado_id`, `tutor_id`                                          | `{ tipo: "exito", mensaje }`                                                         |
 
 ## 4.8 Despliegue

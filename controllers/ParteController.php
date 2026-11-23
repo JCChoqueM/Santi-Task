@@ -35,7 +35,7 @@ class ParteController
         $parte->comentario = '';
         $parte->devuelta = 0;
         $parte->guardar();
-        Historial::registrar((int) $tarea->id, $parte->titulo, 'hecha', (int) $_SESSION['id']);
+        Historial::registrar((int) $tarea->id, $parte->titulo, 'hecha', 'tutelado', (int) $_SESSION['id']);
         responderJson(['tipo' => 'exito', 'mensaje' => 'Listo, tu tutor lo revisará']);
     }
 
@@ -57,7 +57,63 @@ class ParteController
             responderJson(['tipo' => 'error', 'mensaje' => $e->getMessage()], 400);
         }
         $parte->guardar();
-        Historial::registrar((int) $tarea->id, $parte->titulo, $accion, (int) $_SESSION['id']);
+        Historial::registrar((int) $tarea->id, $parte->titulo, $accion, 'tutor', (int) $_SESSION['id']);
         responderJson(['tipo' => 'exito', 'progreso' => $tarea->progreso()]);
+    }
+
+    // POST /api/tarea/hechas   url  (solo el tutelado dueño): marca como hechas todas sus partes pendientes
+    public static function marcar_todas_hechas()
+    {
+        isTutelado(true);
+        verificarCsrf(true);
+
+        $tarea = Tarea::where('url', self::texto('url'));
+        if (!$tarea || (int) $tarea->tutelado_id !== (int) $_SESSION['id']) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Esa tarea no es tuya.'], 403);
+        }
+
+        $n = 0;
+        foreach ($tarea->partes() as $parte) {
+            if ($parte->estado !== 'pendiente') {
+                continue;
+            }
+            $parte->estado = 'hecha';
+            $parte->comentario = '';
+            $parte->devuelta = 0;
+            $parte->guardar();
+            Historial::registrar((int) $tarea->id, $parte->titulo, 'hecha', 'tutelado', (int) $_SESSION['id']);
+            $n++;
+        }
+        if (!$n) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'No hay partes pendientes en esta tarea.'], 400);
+        }
+        responderJson(['tipo' => 'exito', 'mensaje' => 'Listo, tu tutor lo revisará', 'marcadas' => $n]);
+    }
+
+    // POST /api/tarea/completar   url  (tutor vinculado): aprueba todas las partes que aún no lo están
+    public static function completar_tarea()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        $tarea = Tarea::where('url', self::texto('url'));
+        if (!$tarea || !Vinculo::existe((int) $_SESSION['id'], (int) $tarea->tutelado_id)) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'No tienes permiso sobre esta tarea.'], 403);
+        }
+
+        $n = 0;
+        foreach ($tarea->partes() as $parte) {
+            if ($parte->estado === 'aprobada') {
+                continue;
+            }
+            $parte->transicionar('aprobar', (int) $_SESSION['id']);
+            $parte->guardar();
+            Historial::registrar((int) $tarea->id, $parte->titulo, 'aprobar', 'tutor', (int) $_SESSION['id']);
+            $n++;
+        }
+        if (!$n) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Todas las partes ya están aprobadas.'], 400);
+        }
+        responderJson(['tipo' => 'exito', 'aprobadas' => $n, 'progreso' => $tarea->progreso()]);
     }
 }

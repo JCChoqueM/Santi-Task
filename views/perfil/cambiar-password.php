@@ -12,7 +12,7 @@
    >
         <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
       <?php
-      /** @var \Model\Usuario $usuario */
+      /** @var \Model\Tutor|\Model\Tutelado $usuario */
       ?>
       <!-- section  Password Actual[inicio] -->
       <div class="campo">

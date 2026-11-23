@@ -1,4 +1,8 @@
-<?php $esTutor = ($_SESSION['rol'] ?? '') === 'tutor'; ?>
+<?php
+$esTutor = ($_SESSION['rol'] ?? '') === 'tutor';
+// Invitaciones sin responder: se avisan junto a «Tutelados»
+$invPendientes = $esTutor ? \Model\Invitacion::contarRecibidas((int) $_SESSION['id']) : 0;
+?>
 <aside class="sidebar">
     <div class="contenedor-sidebar">
         <h2>ClaudeTask</h2>
@@ -12,7 +16,7 @@
         <?php if ($esTutor): ?>
             <a class="<?= ($titulo === 'Tareas') ? 'activo' : '' ?>" href="/dashboard">Tareas</a>
             <a class="<?= ($titulo === 'Nueva tarea') ? 'activo' : '' ?>" href="/crear-tarea">Nueva tarea</a>
-            <a class="<?= ($titulo === 'Tutelados') ? 'activo' : '' ?>" href="/tutelados">Tutelados</a>
+            <a class="<?= ($titulo === 'Tutelados') ? 'activo' : '' ?>" href="/tutelados">Tutelados<?php if ($invPendientes): ?> <span class="insignia-num" title="Invitaciones pendientes"><?= $invPendientes ?></span><?php endif; ?></a>
         <?php else: ?>
             <a class="<?= ($titulo === 'Mis tareas') ? 'activo' : '' ?>" href="/mis-tareas">Mis tareas</a>
         <?php endif; ?>

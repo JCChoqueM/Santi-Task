@@ -1,5 +1,5 @@
 <?php
-/** @var \Model\Usuario $usuario */
+/** @var \Model\Tutor $usuario */
 /** @var array $alertas */
 ?>
 <div class="contenedor crear">

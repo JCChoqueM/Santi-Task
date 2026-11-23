@@ -24,7 +24,7 @@ if ! docker exec -e MYSQL_PWD="$ROOTP" "$CONT" mysqldump -uroot --databases clau
   echo "El respaldo fallo; no se guardo nada." >&2
   exit 1
 fi
-if ! grep -a -q 'CREATE TABLE `usuarios`' "$ARCHIVO"; then
+if ! grep -a -q 'CREATE TABLE `tutores`' "$ARCHIVO"; then
   rm -f "$ARCHIVO"
   echo "El respaldo salio incompleto; se descarto." >&2
   exit 1

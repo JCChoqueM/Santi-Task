@@ -128,6 +128,9 @@ class TareaController
             $tareas = Tarea::belongsTo('tutelado_id', $yo);
         }
 
+        // Las más nuevas primero (el id crece con cada tarea creada)
+        usort($tareas, fn($a, $b) => (int) $b->id <=> (int) $a->id);
+
         $salida = [];
         foreach ($tareas as $t) {
             $item = self::aArreglo($t);
@@ -317,8 +320,10 @@ class TareaController
         }
 
         $filas = Historial::SQL(
-            "SELECT h.*, u.nombre AS nombre_usuario
-             FROM historial h JOIN usuarios u ON u.id = h.por
+            "SELECT h.*, COALESCE(t.nombre, a.nombre) AS nombre_usuario
+             FROM historial h
+             LEFT JOIN tutores t ON t.id = h.por_tutor_id
+             LEFT JOIN tutelados a ON a.id = h.por_tutelado_id
              WHERE h.tarea_id = " . (int) $tarea->id . " ORDER BY h.id DESC"
         );
         responderJson(['historial' => array_map(fn($h) => [

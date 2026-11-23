@@ -24,6 +24,20 @@
   }
 }
 
+.etiqueta-filtro { font-weight: 700; font-size: 1.4rem; }
+.chips-filtro { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.chip-f {
+  border: 1px solid v.$grisClaro;
+  background: v.$blanco;
+  color: v.$grisOscuro;
+  border-radius: 99px;
+  padding: 0.6rem 1.4rem;
+  font-size: 1.4rem;
+  cursor: pointer;
+  b { margin-left: 0.4rem; font-size: 1.2rem; opacity: 0.8; }
+  &.activo { background: v.$indigo; border-color: v.$indigo; color: v.$blanco; }
+}
+
 .check { display: flex; gap: 0.6rem; align-items: center; font-size: 1.4rem; }
 
 .lista-tareas {
@@ -41,13 +55,36 @@
   box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.08);
   margin-bottom: 2rem;
 
-  header {
+  header,
+  summary.cab {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
     h4 { margin: 0; }
     .meta { margin: 0.4rem 0 0; color: v.$gris; font-size: 1.3rem; }
   }
+
+  // Tarea desplegable (panel del tutor)
+  summary.cab {
+    align-items: center;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after {
+      content: '';
+      flex: none;
+      width: 0.9rem;
+      height: 0.9rem;
+      border-right: 0.2rem solid v.$gris;
+      border-bottom: 0.2rem solid v.$gris;
+      transform: rotate(45deg);
+      transition: transform 0.2s;
+    }
+    .cab-titulo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .cab-estado { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: flex-end; }
+  }
+  &[open] > summary.cab::after { transform: rotate(-135deg); }
+  &[open] > summary.cab { margin-bottom: 1rem; }
   .desc { color: v.$grisOscuro; }
   footer { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 1.5rem; }
   &.vencida { border-left: 0.4rem solid v.$rojo; }
@@ -83,6 +120,7 @@
     font-size: 1.5rem;
   }
 }
+.invitacion > span { flex: 1 1 24rem; }
 .acciones-tarjeta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
 
 // Botones de acción (los .boton de UpTask se conservan para formularios)

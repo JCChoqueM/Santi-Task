@@ -59,12 +59,18 @@ $router->get('/api/historial', [TareaController::class, 'historial']);
 // API de partes
 $router->post('/api/parte/hecha', [ParteController::class, 'marcar_hecha']);
 $router->post('/api/parte/revisar', [ParteController::class, 'revisar']);
+$router->post('/api/tarea/hechas', [ParteController::class, 'marcar_todas_hechas']);
+$router->post('/api/tarea/completar', [ParteController::class, 'completar_tarea']);
 
 // API de tutelados y vínculos
 $router->post('/api/tutelado', [TutorController::class, 'crear_tutelado']);
 $router->post('/api/tutelado/password', [TutorController::class, 'reset_password']);
 $router->post('/api/vinculo', [TutorController::class, 'vincular']);
 $router->post('/api/vinculo/eliminar', [TutorController::class, 'desvincular']);
+$router->post('/api/vinculo/responsable', [TutorController::class, 'proponer_responsable']);
+$router->post('/api/tutelado/eliminar', [TutorController::class, 'eliminar_tutelado']);
+$router->post('/api/invitacion/responder', [TutorController::class, 'responder_invitacion']);
+$router->post('/api/invitacion/cancelar', [TutorController::class, 'cancelar_invitacion']);
 
 // Comprueba y valida las rutas, que existan y les asigna las funciones del Controlador
 $router->comprobarRutas();

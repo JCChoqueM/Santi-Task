@@ -2,7 +2,9 @@
 
 namespace Controllers;
 
-use Model\Usuario;
+use Model\Invitacion;
+use Model\Tutelado;
+use Model\Tutor;
 use Model\Vinculo;
 use MVC\Router;
 
@@ -45,15 +47,19 @@ class TutorController
         $yo = (int) $_SESSION['id'];
         $lista = [];
         foreach (Vinculo::tuteladosDe($yo) as $al) {
+            $tutores = Vinculo::tutoresDe((int) $al->id);
             $lista[] = [
                 'alumno' => $al,
-                'tutores' => Vinculo::tutoresDe((int) $al->id),
+                'tutores' => $tutores,
                 'soyResponsable' => (int) $al->creado_por === $yo,
+                'soyUnico' => count($tutores) === 1,
+                'pendientes' => Invitacion::deTutelado((int) $al->id),
             ];
         }
         $router->render('tutor/tutelados', [
             'titulo' => 'Tutelados',
             'lista' => $lista,
+            'invitaciones' => Invitacion::recibidas($yo),
         ]);
     }
 
@@ -63,12 +69,10 @@ class TutorController
         isTutor(true);
         verificarCsrf(true);
 
-        $t = new Usuario([
-            'rol' => 'tutelado',
+        $t = new Tutelado([
             'nombre' => trim(self::texto('nombre')),
             'curso' => trim(self::texto('curso')) ?: null,
             'password' => self::texto('password'),
-            'confirmado' => 1,
             'creado_por' => $_SESSION['id'],
         ]);
         $plano = $t->password;                       // solo se muestra esta vez
@@ -78,7 +82,7 @@ class TutorController
             responderJson(['tipo' => 'error', 'mensaje' => $alertas['error'][0]], 400);
         }
         try {
-            $t->alias = Usuario::generarAlias($t->nombre);
+            $t->alias = Tutelado::generarAlias($t->nombre);
         } catch (\Exception $e) {
             responderJson(['tipo' => 'error', 'mensaje' => $e->getMessage()], 400);
         }
@@ -96,10 +100,10 @@ class TutorController
     }
 
     /** Devuelve el tutelado si el tutor logueado está vinculado; si no, responde 403. */
-    private static function alumnoDelTutor(int $id): Usuario
+    private static function alumnoDelTutor(int $id): Tutelado
     {
-        $al = Usuario::find($id);
-        if (!$al || $al->rol !== 'tutelado' || !Vinculo::existe((int) $_SESSION['id'], $id)) {
+        $al = Tutelado::find($id);
+        if (!$al || !Vinculo::existe((int) $_SESSION['id'], $id)) {
             responderJson(['tipo' => 'error', 'mensaje' => 'No tienes permiso sobre este tutelado.'], 403);
         }
         return $al;
@@ -122,7 +126,13 @@ class TutorController
         responderJson(['tipo' => 'exito', 'mensaje' => 'Contraseña actualizada']);
     }
 
+    private static function esResponsable(Tutelado $al, int $tutor): bool
+    {
+        return (int) $al->creado_por === $tutor;
+    }
+
     // POST /api/vinculo
+    // Ya no vincula: envía una invitación. El otro tutor queda vinculado cuando la acepta.
     public static function vincular()
     {
         isTutor(true);
@@ -130,19 +140,27 @@ class TutorController
 
         $al = self::alumnoDelTutor((int) self::texto('tutelado_id'));
         $correo = strtolower(trim(self::texto('correo')));
-        $otro = Usuario::where('email', $correo);
+        $otro = Tutor::where('email', $correo);
 
-        if (!$otro || $otro->rol !== 'tutor' || !$otro->confirmado) {
+        if (!$otro || !$otro->confirmado) {
             responderJson(['tipo' => 'error', 'mensaje' => 'No existe un tutor con ese correo.'], 404);
         }
         if (Vinculo::existe((int) $otro->id, (int) $al->id)) {
             responderJson(['tipo' => 'error', 'mensaje' => 'Ese tutor ya está vinculado.'], 400);
         }
-        Vinculo::crearVinculo((int) $otro->id, (int) $al->id);
-        responderJson(['tipo' => 'exito', 'mensaje' => 'Tutor vinculado: ' . $otro->nombre]);
+        if (Invitacion::existe((int) $al->id, (int) $otro->id, 'vinculo')) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Ese tutor ya tiene una invitación pendiente.'], 400);
+        }
+        Invitacion::crearInvitacion((int) $al->id, (int) $otro->id, (int) $_SESSION['id'], 'vinculo');
+        responderJson([
+            'tipo' => 'exito',
+            'mensaje' => 'Invitación enviada a ' . $otro->nombre . '. Quedará vinculado cuando la acepte.',
+        ]);
     }
 
     // POST /api/vinculo/eliminar
+    // Quita a otro tutor (solo el responsable) o hace que un tutor no responsable salga él mismo.
+    // El responsable no sale por aquí: tiene que proponer un relevo (responsable) o eliminar al tutelado (único tutor).
     public static function desvincular()
     {
         isTutor(true);
@@ -156,23 +174,131 @@ class TutorController
             responderJson(['tipo' => 'error', 'mensaje' => 'Ese tutor no está vinculado.'], 400);
         }
         // Solo el tutor responsable puede quitar a otros
-        if ($tutorId !== $yo && (int) $al->creado_por !== $yo) {
+        if ($tutorId !== $yo && !self::esResponsable($al, $yo)) {
             responderJson(['tipo' => 'error', 'mensaje' => 'Solo el tutor responsable puede quitar a otros tutores.'], 403);
         }
-        if (count(Vinculo::tutoresDe((int) $al->id)) <= 1) {
-            responderJson(['tipo' => 'error', 'mensaje' => 'Es el único tutor. Vincula a otro antes de salir.'], 400);
+        if ($tutorId === $yo) {
+            if (count(Vinculo::tutoresDe((int) $al->id)) <= 1) {
+                responderJson(['tipo' => 'error', 'mensaje' => 'Eres el único tutor. Puedes eliminar al tutelado.'], 400);
+            }
+            if (self::esResponsable($al, $yo)) {
+                responderJson(['tipo' => 'error', 'mensaje' => 'Eres el responsable: elige quién te releva antes de salir.'], 400);
+            }
         }
 
         Vinculo::quitar($tutorId, (int) $al->id);
+        Invitacion::limpiar((int) $al->id, $tutorId);   // lo que tuviera pendiente deja de valer
+        responderJson(['tipo' => 'exito', 'mensaje' => $tutorId === $yo ? 'Saliste del tutelado' : 'Tutor desvinculado']);
+    }
 
-        // Si salió el responsable, el siguiente tutor pasa a serlo
-        if ((int) $al->creado_por === $tutorId) {
-            $sig = Vinculo::tutoresDe((int) $al->id)[0] ?? null;
-            if ($sig) {
-                $al->creado_por = $sig->id;
-                $al->guardar();
-            }
+    // POST /api/vinculo/responsable
+    // El responsable propone a otro tutor vinculado como nuevo responsable. Hasta que acepte no cambia nada.
+    // Con salir=1 es un relevo: al aceptar, quien propone deja de tutelar al alumno.
+    public static function proponer_responsable()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        $yo = (int) $_SESSION['id'];
+        $al = self::alumnoDelTutor((int) self::texto('tutelado_id'));
+        $nuevoId = (int) self::texto('tutor_id');
+        $salir = self::texto('salir') === '1';
+
+        if (!self::esResponsable($al, $yo)) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Solo el responsable puede proponer a otro.'], 403);
         }
-        responderJson(['tipo' => 'exito', 'mensaje' => 'Tutor desvinculado']);
+        if ($nuevoId === $yo || !Vinculo::existe($nuevoId, (int) $al->id)) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Elige a otro tutor vinculado a este tutelado.'], 400);
+        }
+        $nuevo = Tutor::find($nuevoId);
+
+        Invitacion::crearInvitacion((int) $al->id, $nuevoId, $yo, $salir ? 'relevo' : 'responsable');
+        responderJson([
+            'tipo' => 'exito',
+            'mensaje' => 'Se lo pedimos a ' . $nuevo->nombre . '. Seguirás como responsable hasta que acepte.',
+        ]);
+    }
+
+    // POST /api/invitacion/responder
+    public static function responder_invitacion()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        $yo = (int) $_SESSION['id'];
+        $inv = Invitacion::find((int) self::texto('id'));
+        // Solo el invitado puede responderla
+        if (!$inv || (int) $inv->tutor_id !== $yo) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'La invitación ya no existe.'], 404);
+        }
+        $tuteladoId = (int) $inv->tutelado_id;
+
+        if (self::texto('aceptar') !== '1') {
+            $inv->eliminar();
+            responderJson(['tipo' => 'exito', 'mensaje' => 'Invitación rechazada']);
+        }
+
+        if ($inv->tipo === 'vinculo') {
+            Vinculo::crearVinculo($yo, $tuteladoId);
+            $inv->eliminar();
+            responderJson(['tipo' => 'exito', 'mensaje' => 'Ahora eres tutor de este tutelado']);
+        }
+
+        // responsable / relevo: sigue valiendo solo si quien invitó aún es el responsable y yo sigo vinculado
+        $al = Tutelado::find($tuteladoId);
+        if (!$al || !self::esResponsable($al, (int) $inv->invitado_por) || !Vinculo::existe($yo, $tuteladoId)) {
+            $inv->eliminar();
+            responderJson(['tipo' => 'error', 'mensaje' => 'La invitación ya no es válida.'], 400);
+        }
+
+        try {
+            Invitacion::iniciar();
+            Vinculo::cambiarResponsable($tuteladoId, $yo);
+            if ($inv->tipo === 'relevo') {
+                Vinculo::quitar((int) $inv->invitado_por, $tuteladoId);
+            }
+            Invitacion::quitarDeResponsable($tuteladoId);
+            Invitacion::confirmar();
+        } catch (\Throwable $e) {
+            Invitacion::revertir();
+            error_log('Relevo de responsable: ' . $e->getMessage());
+            responderJson(['tipo' => 'error', 'mensaje' => 'No se pudo completar el cambio.'], 500);
+        }
+        responderJson(['tipo' => 'exito', 'mensaje' => 'Ahora eres el responsable de este tutelado']);
+    }
+
+    // POST /api/invitacion/cancelar
+    // Quien la envió, o el responsable del tutelado, puede retirar una invitación pendiente.
+    public static function cancelar_invitacion()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        $yo = (int) $_SESSION['id'];
+        $inv = Invitacion::find((int) self::texto('id'));
+        $al = $inv ? self::alumnoDelTutor((int) $inv->tutelado_id) : null;
+        if (!$inv || !$al) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'La invitación ya no existe.'], 404);
+        }
+        if ((int) $inv->invitado_por !== $yo && !self::esResponsable($al, $yo)) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'No puedes cancelar esta invitación.'], 403);
+        }
+        $inv->eliminar();
+        responderJson(['tipo' => 'exito', 'mensaje' => 'Invitación cancelada']);
+    }
+
+    // POST /api/tutelado/eliminar
+    // El único tutor puede eliminar al tutelado. Se borran sus tareas, partes e historial (ON DELETE CASCADE).
+    public static function eliminar_tutelado()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        $al = self::alumnoDelTutor((int) self::texto('tutelado_id'));
+        if (count(Vinculo::tutoresDe((int) $al->id)) > 1) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Hay más tutores vinculados. Sal del tutelado o pide un relevo.'], 400);
+        }
+        $al->eliminar();
+        responderJson(['tipo' => 'exito', 'mensaje' => 'Tutelado eliminado']);
     }
 }

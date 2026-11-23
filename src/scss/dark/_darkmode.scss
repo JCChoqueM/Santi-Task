@@ -150,7 +150,14 @@
 
   .filtros-tutor {
     label,
+    .etiqueta-filtro,
     .check { color: v.$grisClaro; }
+    .chip-f {
+      background: $campo;
+      border-color: $borde-campo;
+      color: v.$grisClaro;
+      &.activo { background: v.$indigo; border-color: v.$indigo; color: v.$blanco; }
+    }
     select {
       background: $campo;
       border-color: $borde-campo;
@@ -191,6 +198,7 @@
     border-left-color: #f87171;
   }
   .tarea-card.vencida { border-left-color: #f87171; }
+  summary.cab::after { border-color: $suave; }
 
   .chip { background: $linea; color: v.$grisClaro; }
   .btn-link {

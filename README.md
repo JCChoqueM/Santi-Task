@@ -77,7 +77,15 @@ El menú tiene **Tareas**, **Nueva tarea**, **Tutelados** y **Perfil**; arriba a
 
 1. Escribe el nombre, el curso (opcional) y una contraseña de al menos 6 caracteres. Pulsa **Crear tutelado**.
 2. La aplicación genera el **alias** del alumno (su primer nombre y un número, por ejemplo `Lucia47`) y lo muestra junto con la contraseña. **Solo se muestran una vez**: anótalos y entrégaselos al alumno. Recarga la página para verlo en la lista.
-3. En cada tutelado puedes **Vincular tutor** (otro tutor ya registrado y confirmado, por su correo), **Quitar** a un tutor y **Restablecer contraseña**. Quien creó al tutelado aparece como «responsable» y es el único que puede quitar a otros tutores; cualquier tutor puede quitarse a sí mismo.
+3. En cada tutelado puedes **Vincular tutor**, **Restablecer contraseña** y gestionar a sus tutores (ver abajo).
+
+**Tutores de un tutelado: invitaciones, responsable y salida**
+
+- **Vincular tutor** no vincula al instante: envía una **invitación** al tutor (ya registrado y confirmado, por su correo). Hasta que la acepte no ve al tutelado ni tiene permisos. Él la ve en *Tutelados* → «Invitaciones pendientes» (el menú muestra un contador) y puede **Aceptar** o **Rechazar**. Mientras está sin responder aparece en «Esperando respuesta» y se puede **Cancelar**.
+- El **responsable** es quien creó al tutelado. Es el único que puede **Quitar** a otros tutores y **Hacer responsable** a otro tutor ya vinculado. Ese tutor debe **aceptar**; hasta entonces el cargo no cambia. Al aceptar, el responsable anterior sigue como tutor.
+- Un tutor que **no** es responsable puede **Salir** cuando quiera.
+- El responsable que pulsa **Salir** y tiene más tutores a su lado debe **elegir quién será el nuevo responsable**. Ese tutor tiene que aceptar; hasta entonces sigues siendo el responsable, y al aceptar sales del tutelado. Si lo rechaza, no cambia nada.
+- Si eres el **único tutor**, en lugar de *Salir* aparece **Eliminar tutelado**: borra al tutelado con todas sus tareas, partes e historial (pide confirmación; no se puede deshacer).
 
 **Asignar una tarea** (menú *Nueva tarea*; primero hace falta tener un tutelado)
 
@@ -115,6 +123,8 @@ Inicia sesión escribiendo tu **alias** (por ejemplo `Lucia47`) y la contraseña
 
 | Tarea | Cómo |
 | --- | --- |
+| Migrar una base antigua (tabla `usuarios`) | `bash docker/migrar-separar-usuarios.sh`: hace respaldo, crea `tutores` y `tutelados` conservando los ids y deja la antigua como `usuarios_old` (bórrala cuando compruebes que todo va bien). Ejecútalo **antes** de arrancar con el código nuevo. Una instalación nueva no lo necesita |
+| Actualizar una base que ya existía (tabla `invitaciones`) | `docker exec -i -e MYSQL_PWD="<clave root>" claudetask_mysql mysql -uroot claudetask < docker/migrar-invitaciones.sql` (se puede repetir sin problema). Una instalación nueva ya la trae en `esquema.sql` |
 | Respaldo | `bash docker/respaldo.sh` guarda `respaldos/claudetask-<fecha>.sql` (permisos 600). Lleva datos personales y hashes de contraseñas: guárdalo fuera del equipo. No incluye los usuarios de MySQL |
 | Restaurar | `bash docker/restaurar.sh respaldos/claudetask-<fecha>.sql` (pide escribir `si`; **reemplaza** los datos actuales) |
 | Ver errores | `docker logs claudetask_php` (PHP y Apache) y `docker logs claudetask_mysql` |
@@ -159,3 +169,5 @@ models/              ActiveRecord y modelos        views/         plantillas PHP
 includes/            entorno, sesión, CSRF, CSP    src/           JavaScript y SCSS (Vite)
 docker/              Apache, respaldos, init       claudetask.sql esquema de la base
 ```
+
+Tablas principales: `tutores` (correo, contraseña, confirmación y recuperación por correo), `tutelados` (alias, curso, contraseña; los crea un tutor; `creado_por` es su responsable), `vinculos` (quién tutela a quién) e `invitaciones` (vínculos y cambios de responsable que el otro tutor aún debe aceptar; no dan permisos hasta aceptarse). `tareas.tutelado_id` apunta a `tutelados`; `tareas.creada_por` y `partes.revisada_por`, a `tutores`. En `historial`, quien hizo la acción va en `por_tutor_id` o `por_tutelado_id` (una de las dos). Como los ids de ambas tablas son independientes, **el id de la sesión siempre debe ir acompañado de su rol** (`$_SESSION['rol']`).

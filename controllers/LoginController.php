@@ -4,7 +4,8 @@ namespace Controllers;
 
 use Classes\Email;
 use Model\IntentoLogin;
-use Model\Usuario;
+use Model\Tutor;
+use Model\Tutelado;
 use MVC\Router;
 
 class LoginController
@@ -16,52 +17,65 @@ class LoginController
         return is_string($v) ? $v : '';
     }
 
+    /** El login acepta correo (tutor) o alias (tutelado). */
+    private static function validarLoginDual(string $ident, string $password): array
+    {
+        if ($ident === '') {
+            Tutor::setAlerta('error', 'Escribe tu correo o tu alias');
+        }
+        if (!$password) {
+            Tutor::setAlerta('error', 'El Password no puede ir vacio');
+        }
+        return Tutor::getAlertas();
+    }
+
     public static function login(Router $router)
     {
         $alertas = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
             // Solo correo/alias y password, y solo como texto
-            $usuario = new Usuario(['email' => self::texto('email'), 'password' => self::texto('password')]);
-            $alertas = $usuario->validarLoginDual();
+            $ident = trim(self::texto('email'));
+            $password = self::texto('password');
+            $alertas = self::validarLoginDual($ident, $password);
 
             if (empty($alertas)) {
-                $ident = trim($usuario->email);
                 $intento = IntentoLogin::deClave($ident);
 
                 if (mb_strlen($ident) > 255) {
                     // No cabe en intentos_login.clave (VARCHAR 255): no se registra el intento
-                    Usuario::setAlerta('error', 'Usuario o contraseña incorrectos');
+                    Tutor::setAlerta('error', 'Usuario o contraseña incorrectos');
                 } elseif ($intento->segundosRestantes() > 0) {
-                    Usuario::setAlerta('error', 'Demasiados intentos. Espera ' . $intento->segundosRestantes() . ' segundos.');
+                    Tutor::setAlerta('error', 'Demasiados intentos. Espera ' . $intento->segundosRestantes() . ' segundos.');
                 } else {
-                    // Con "@" es tutor (correo); si no, tutelado (alias)
-                    $encontrado = str_contains($ident, '@')
-                        ? Usuario::where('email', $ident)
-                        : Usuario::where('alias', $ident);
-                    $rolEsperado = str_contains($ident, '@') ? 'tutor' : 'tutelado';
+                    // Con "@" es tutor (correo, tabla tutores); si no, tutelado (alias, tabla tutelados)
+                    $esTutor = str_contains($ident, '@');
+                    $encontrado = $esTutor
+                        ? Tutor::where('email', $ident)
+                        : Tutelado::where('alias', $ident);
 
+                    // Solo los tutores confirman cuenta por correo; los tutelados los crea un tutor ya confirmados
                     $valido = $encontrado
-                        && $encontrado->rol === $rolEsperado
-                        && $encontrado->confirmado
-                        && password_verify($usuario->password, $encontrado->password);
+                        && (!$esTutor || $encontrado->confirmado)
+                        && password_verify($password, $encontrado->password);
 
                     if ($valido) {
                         $intento->limpiar();
                         session_regenerate_id(true);
+                        // OJO: el id ya no es único entre tutores y tutelados; siempre va junto con el rol
                         $_SESSION['id'] = $encontrado->id;
                         $_SESSION['nombre'] = $encontrado->nombre;
-                        $_SESSION['rol'] = $encontrado->rol;
+                        $_SESSION['rol'] = $esTutor ? 'tutor' : 'tutelado';
                         $_SESSION['login'] = true;
-                        header('Location: ' . ($encontrado->rol === 'tutor' ? '/dashboard' : '/mis-tareas'));
+                        header('Location: ' . ($esTutor ? '/dashboard' : '/mis-tareas'));
                         exit;
                     }
                     $intento->fallar();
-                    Usuario::setAlerta('error', 'Usuario o contraseña incorrectos');
+                    Tutor::setAlerta('error', 'Usuario o contraseña incorrectos');
                 }
             }
         }
-        $alertas = Usuario::getAlertas();
+        $alertas = Tutor::getAlertas();
         //Render a la vista
         $router->render(
             'auth/login',
@@ -84,7 +98,7 @@ class LoginController
     {
 
         $alertas = [];
-        $usuario = new Usuario;
+        $usuario = new Tutor;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
@@ -95,21 +109,17 @@ class LoginController
             $usuario->password2 = self::texto('password2');
             // El cliente no decide estos campos
             $usuario->id = null;
-            $usuario->rol = 'tutor';
-            $usuario->alias = null;
-            $usuario->curso = null;
-            $usuario->creado_por = null;
             $usuario->confirmado = 0;
             //debuguear($usuario);
             $alertas = $usuario->validarNuevaCuenta();
             // debuguear($alertas);
 
             if (empty($alertas)) {
-                $existeUsuario = Usuario::where('email', $usuario->email);
+                $existeUsuario = Tutor::where('email', $usuario->email);
                 // debuguear($existeUsuario);
                 if ($existeUsuario) {
-                    Usuario::setAlerta('error', 'El usuario ya esta registrado');
-                    $alertas = Usuario::getAlertas();
+                    Tutor::setAlerta('error', 'El usuario ya esta registrado');
+                    $alertas = Tutor::getAlertas();
                 } else {
                     //hashear el password
                     $usuario->hashPassword();
@@ -135,11 +145,11 @@ class LoginController
                         $usuario->id = $resultado['id'];
                         $usuario->eliminar();
                         $usuario->id = null;
-                        Usuario::setAlerta('error', 'No pudimos enviar el correo de confirmación. Inténtalo de nuevo en unos minutos.');
+                        Tutor::setAlerta('error', 'No pudimos enviar el correo de confirmación. Inténtalo de nuevo en unos minutos.');
                     } else {
-                        Usuario::setAlerta('error', 'No se pudo crear la cuenta. Inténtalo de nuevo.');
+                        Tutor::setAlerta('error', 'No se pudo crear la cuenta. Inténtalo de nuevo.');
                     }
-                    $alertas = Usuario::getAlertas();
+                    $alertas = Tutor::getAlertas();
                 }
             }
         }
@@ -164,13 +174,13 @@ class LoginController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
-            $usuario = new Usuario(['email' => trim(self::texto('email'))]);
+            $usuario = new Tutor(['email' => trim(self::texto('email'))]);
             $alertas = $usuario->validarEmail();
             if (empty($alertas)) {
                 //buscar el usuario
-                $usuario = Usuario::where('email', $usuario->email);
+                $usuario = Tutor::where('email', $usuario->email);
                 // debuguear($usuario);
-                if ($usuario && $usuario->rol === 'tutor' && $usuario->confirmado === "1") {
+                if ($usuario && $usuario->confirmado === "1") {
                     //generar token
                     $usuario->crearTokenRecuperacion();
                     unset($usuario->password2);
@@ -181,16 +191,16 @@ class LoginController
                     //enviar el email
                     $email = new Email($usuario->email, $usuario->nombre, $usuario->token);
                     if ($email->enviarInstrucciones()) {
-                        Usuario::setAlerta('exito', 'Hemos enviado las instrucciones a tu email');
+                        Tutor::setAlerta('exito', 'Hemos enviado las instrucciones a tu email');
                     } else {
-                        Usuario::setAlerta('error', 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.');
+                        Tutor::setAlerta('error', 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.');
                     }
                 } else {
-                    Usuario::setAlerta('error', 'El usuario no existe o no esta confirmado');
+                    Tutor::setAlerta('error', 'El usuario no existe o no esta confirmado');
                 }
             }
         }
-        $alertas = Usuario::getAlertas();
+        $alertas = Tutor::getAlertas();
         //muestra la vista
         $router->render(
             'auth/olvide',
@@ -213,16 +223,16 @@ class LoginController
             exit;
         }
         //Identificar el usuario con este token
-        $usuario = Usuario::where('token', $token);
+        $usuario = Tutor::where('token', $token);
 
         if (empty($usuario) || !$usuario->esTokenRecuperacion()) {
             // Inexistente, o token de confirmación (sin caducidad): no sirve para reestablecer
             $usuario = null;
-            Usuario::setAlerta('error', 'Token no valido');
+            Tutor::setAlerta('error', 'Token no valido');
             $mostrar = false;
         } elseif ($usuario->tokenCaducado()) {
             $usuario = null;
-            Usuario::setAlerta('error', 'El enlace ha caducado. Pide uno nuevo.');
+            Tutor::setAlerta('error', 'El enlace ha caducado. Pide uno nuevo.');
             $mostrar = false;
         }
         // Sin usuario (token no válido) no hay nada que guardar
@@ -258,7 +268,7 @@ class LoginController
 
         }
 
-        $alertas = Usuario::getAlertas();
+        $alertas = Tutor::getAlertas();
         //muestra la vista
         $router->render(
             'auth/reestablecer',
@@ -291,13 +301,13 @@ class LoginController
         }
 
         //Encontrar al usuario con este token
-        $usuario = Usuario::where('token', $token);
+        $usuario = Tutor::where('token', $token);
         // debuguear($usuario);
 
         // Un token de recuperación (con caducidad) no confirma cuentas ni se gasta aquí
         if (empty($usuario) || $usuario->esTokenRecuperacion()) {
             //No se encontro al usuario
-            Usuario::setAlerta('error', 'Token no valido');
+            Tutor::setAlerta('error', 'Token no valido');
         } else {
             //confirmar la cuenta
             $usuario->confirmado = "1";
@@ -306,10 +316,10 @@ class LoginController
 
             // debuguear($usuario);
             $usuario->guardar();
-            Usuario::setAlerta('exito', 'Cuenta confirmada correctamente');
+            Tutor::setAlerta('exito', 'Cuenta confirmada correctamente');
 
         }
-        $alertas = Usuario::getAlertas();
+        $alertas = Tutor::getAlertas();
 
         $router->render(
             'auth/confirmar',
