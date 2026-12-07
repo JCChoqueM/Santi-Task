@@ -2,7 +2,8 @@
 
 > Documento técnico de ClaudeTask. Lo descrito coincide con lo que el código del repositorio hace.  
 > Los campos marcados como **[Completar]** son datos que solo conoce el autor (capturas y dominio de publicación).  
-> Los diagramas están en Mermaid: se ven en GitHub, VS Code (extensión Markdown Preview Mermaid Support), Obsidian y Typora.
+> Los diagramas están en Mermaid: se ven en GitHub, VS Code (extensión Markdown Preview Mermaid Support), Obsidian y Typora.  
+> **Versión 1.3 (2026-12-07):** se actualizó contra el código del zip `para-actualizar-md.zip`, leyendo los archivos. **No se ejecutó el sistema ni se repitió ninguna prueba**: las pruebas P-01 a P-59 son de la versión anterior (tabla `usuarios`); ver 7.1.
 
 ### Alcance del documento
 
@@ -10,7 +11,7 @@
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `Router.php`, `public/index.php`, `includes/`, `controllers/`, `models/`, `classes/`                                                     | `.env` (la plantilla es `.env.example`)                                         |
 | `views/`, `src/js/`, `src/scss/`, `vite-plugins/`                                                                                        | `vendor/` y `node_modules/` (dependencias instaladas)                           |
-| `claudetask.sql`, `docker-compose.yml`, `docker/`, `composer.json`, `package.json`, `vite.config.js`, `README.md`                        | `public/build/` (generado por Vite) y `respaldos/` (copias de la base)          |
+| `claudetask.sql`, `esquema.sql`, `docker-compose.yml`, `docker/` (con sus scripts de migración), `composer.json`, `package.json`, `vite.config.js`, `README.md`                        | `public/build/` (generado por Vite) y `respaldos/` (copias de la base)          |
 
 ---
 
@@ -21,8 +22,8 @@
 | **Título**                | ClaudeTask: gestor web de tareas para tutores y tutelados |
 | **Autor / Equipo**        | Julio Cesar Choque Mamani                            |
 | **Institución**           | CaesarDev                                            |
-| **Fecha**                 | 05/11/2026                                            |
-| **Versión del documento** | 1.2                                                  |
+| **Fecha**                 | 07/12/2026                                            |
+| **Versión del documento** | 1.3                                                  |
 | **Versión del sistema**   | 1.0.0 (según `package.json`)                         |
 
 ## Control de versiones
@@ -32,6 +33,7 @@
 | 1.0     | 02/11/2026 | Julio Cesar Choque Mamani | Primera documentación completa a partir del código |
 | 1.1     | 03/11/2026 | Julio Cesar Choque Mamani | Documentación alineada con ClaudeTask (Pasos 10a a 10c): requisitos, diseño, calidad, cierre, gestión y trazabilidad según el sistema y las pruebas P-01 a P-35 |
 | 1.2     | 05/11/2026 | Julio Cesar Choque Mamani | Pasos 11a a 11s: pruebas P-36 a P-59 (publicación en DOM Cloud y su actualización), limitaciones LIM-11 a LIM-22, decisiones del autor del 2026-11-05 y estado del despliegue |
+| 1.3     | 07/12/2026 | Julio Cesar Choque Mamani | Alineada con el código del commit `08a9909` (2026-11-23) y los archivos del zip: `usuarios` separada en `tutores` y `tutelados`, tabla `invitaciones` y traspaso de responsable, rutas `/api/tarea/hechas` y `/api/tarea/completar`, aprobar una parte pendiente, filtros por estado, scripts de migración; hallazgos LIM-23 a LIM-26. Sin pruebas nuevas |
 
 ---
 
@@ -57,7 +59,7 @@
 
 ## 1.1 Resumen
 
-ClaudeTask es una aplicación web para que un **tutor** asigne tareas a sus **tutelados** (alumnos), las divida en partes y las revise. El tutor se registra con su correo y confirma la cuenta con un enlace; después crea a sus tutelados: el sistema genera el alias de acceso de cada uno (por ejemplo `Lucia47`) y el tutor fija su contraseña inicial. El tutor asigna una tarea con título, descripción, fecha límite y una o más partes. El tutelado marca cada parte como hecha; el tutor la aprueba, la devuelve con un comentario o la reabre, y la tarea queda completa cuando todas sus partes están aprobadas. Cada acción queda en un historial. Varios tutores pueden vincularse al mismo tutelado, y los permisos se deciden en el servidor por rol y por vínculo.
+ClaudeTask es una aplicación web para que un **tutor** asigne tareas a sus **tutelados** (alumnos), las divida en partes y las revise. El tutor se registra con su correo y confirma la cuenta con un enlace; después crea a sus tutelados: el sistema genera el alias de acceso de cada uno (por ejemplo `Lucia47`) y el tutor fija su contraseña inicial. El tutor asigna una tarea con título, descripción, fecha límite y una o más partes. El tutelado marca cada parte como hecha (o todas a la vez); el tutor la aprueba (también si el alumno aún no la marcó), la devuelve con un comentario o la reabre, o aprueba de una vez toda la tarea, y la tarea queda completa cuando todas sus partes están aprobadas. Cada acción queda en un historial. Varios tutores pueden tutelar al mismo alumno: un tutor invita a otro por su correo y el invitado debe aceptar; quien creó al tutelado es su responsable y puede traspasar el cargo, también con aceptación. Los tutores y los tutelados viven en tablas separadas (`tutores` y `tutelados`) y los permisos se deciden en el servidor por rol y por vínculo.
 
 Está hecha con PHP 8 (patrón MVC con Active Record propio), MySQL 8, JavaScript sin frameworks y SCSS compilado con Vite. Los paneles cargan las tareas como JSON y se actualizan sin recargar la página. Se ejecuta con Docker Compose e incluye respaldo y restauración de la base. Nació como adaptación de UpTask, un gestor de proyectos y tareas, del que conserva la estructura MVC y la capa de acceso a datos.
 
@@ -75,18 +77,20 @@ Está hecha con PHP 8 (patrón MVC con Active Record propio), MySQL 8, JavaScrip
 | Active Record       | Patrón donde cada modelo representa una tabla y sabe guardarse (`guardar()`, `eliminar()`). Aquí lo implementa `models/ActiveRecord.php`.                                                          |
 | Router              | Clase `MVC\Router` que asocia cada URL con un método de un controlador.                                                                                                                            |
 | Controlador frontal | `public/index.php`: único punto de entrada; Apache redirige todas las peticiones a él.                                                                                                             |
-| Tutor               | Cuenta con rol `tutor`: se registra con su correo, confirma la cuenta, crea tutelados, asigna tareas y revisa partes.                                                                              |
-| Tutelado            | Cuenta con rol `tutelado`: la crea un tutor, entra con su alias (no tiene correo) y ve solo sus tareas.                                                                                            |
-| Alias               | Identificador de acceso del tutelado (`usuarios.alias`): su primer nombre y un número, generado por el sistema.                                                                                    |
-| Vínculo             | Relación entre un tutor y un tutelado (tabla `vinculos`). Da permiso sobre las tareas de ese tutelado. El tutor que creó al tutelado (`usuarios.creado_por`) es su responsable.                    |
+| Tutor               | Cuenta de la tabla `tutores` (rol `tutor` en la sesión): se registra con su correo, confirma la cuenta, crea tutelados, asigna tareas y revisa partes.                                                                              |
+| Tutelado            | Cuenta de la tabla `tutelados` (rol `tutelado` en la sesión): la crea un tutor, entra con su alias (no tiene correo) y ve solo sus tareas.                                                                                            |
+| Alias               | Identificador de acceso del tutelado (`tutelados.alias`): su primer nombre y un número, generado por el sistema.                                                                                    |
+| Vínculo             | Relación entre un tutor y un tutelado (tabla `vinculos`). Da permiso sobre las tareas de ese tutelado. El tutor que creó al tutelado (`tutelados.creado_por`) es su responsable. Mientras una invitación no se acepta no hay fila en `vinculos` y no da permisos.                    |
 | Tarea               | Trabajo asignado a un tutelado, con título, descripción y fecha límite opcional (tabla `tareas`).                                                                                                  |
 | Parte               | Cada paso de una tarea (tabla `partes`). El tutelado marca cada parte como hecha y el tutor la revisa.                                                                                             |
+| Responsable         | Tutor que creó al tutelado (`tutelados.creado_por`). Es el único que puede quitar a otros tutores y proponer a otro como responsable; el traspaso lo debe aceptar el otro tutor. |
+| Invitación          | Solicitud pendiente que un tutor debe aceptar o rechazar (tabla `invitaciones`, tipos `vinculo`, `responsable` y `relevo`). No da ningún permiso hasta aceptarse. |
 | Estado de parte     | `pendiente`, `hecha` y `aprobada`. En pantalla, `hecha` se muestra como «Por revisar» al tutor y «Esperando al tutor» al tutelado.                                                                 |
 | Historial           | Registro de quién marcó, aprobó, devolvió o reabrió una parte, y cuándo (tabla `historial`).                                                                                                       |
-| Token               | Texto guardado en `usuarios.token`. El de confirmación no caduca; el de recuperación de contraseña caduca en 1 hora (`usuarios.token_expira`).                                                     |
+| Token               | Texto guardado en `tutores.token` (los tutelados no tienen token). El de confirmación no caduca; el de recuperación de contraseña caduca en 1 hora (`tutores.token_expira`).                                                     |
 | URL de la tarea     | Identificador de una tarea en la API (`tareas.url`), generado con `md5(uniqid())`, en lugar del id numérico.                                                                                       |
 | Bloqueo de acceso   | Tras 5 intentos fallidos con el mismo correo o alias, el acceso se bloquea 30 segundos (tabla `intentos_login`).                                                                                   |
-| CSRF                | Ataque que usa la sesión abierta de una persona para enviar peticiones sin que lo sepa. Se evita con un token por sesión que valida cada petición POST.. En DOM Cloud (P-48): 403 sin token y con token falso |, P-48 
+| CSRF                | Ataque que usa la sesión abierta de una persona para enviar peticiones sin que lo sepa. Se evita con un token por sesión que valida cada petición POST. En DOM Cloud (P-48): 403 sin token y con token falso. |
 | CSP                 | Cabecera que limita qué scripts y estilos puede cargar el navegador. En producción, los scripts en línea llevan un valor aleatorio por petición (nonce).                                           |
 | Vite                | Herramienta que compila SCSS y JavaScript y sirve los recursos en desarrollo.                                                                                                                      |
 | API                 | Rutas `/api/...` que devuelven JSON; las usan `tutor.js`, `alumno.js` y `tutelados.js`.                                                                                                            |
@@ -101,7 +105,7 @@ Está hecha con PHP 8 (patrón MVC con Active Record propio), MySQL 8, JavaScrip
 
 | N.º | Objetivo específico                                  | Indicador de logro                                                                                                                  |
 | --- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| OE1 | Registro de tutores con confirmación por correo      | Solo las cuentas con `confirmado = 1` pueden iniciar sesión; el tutelado nace confirmado, con alias generado por el sistema         |
+| OE1 | Registro de tutores con confirmación por correo      | Solo los tutores con `confirmado = 1` pueden iniciar sesión; el tutelado no pasa por confirmación (`tutelados` no tiene esa columna) y nace con alias generado por el sistema         |
 | OE2 | Acceso por rol y por vínculo                         | Un tutor solo ve y modifica las tareas de tutelados con los que tiene vínculo; un tutelado solo ve las suyas                        |
 | OE3 | Asignación y revisión de tareas por partes           | El tutelado marca partes como hechas; el tutor las aprueba, devuelve o reabre; la tarea está completa con todas las partes aprobadas |
 | OE4 | Trazabilidad de lo ocurrido en cada tarea            | Cada marca, aprobación, devolución o reapertura queda en el historial con su autor y su fecha                                       |
@@ -113,10 +117,10 @@ Está hecha con PHP 8 (patrón MVC con Active Record propio), MySQL 8, JavaScrip
 | Incluye                                                                                              | No incluye                                                                             |
 | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Registro de tutores, confirmación, login con correo o alias, logout y recuperación de contraseña     | Correo para los tutelados ni recuperación de su contraseña por sí mismos               |
-| Alta de tutelados con alias generado, vínculos entre tutores y tutelados, y restablecer su contraseña | Reenviar el correo de confirmación                                                     |
-| Tareas con partes (hasta 50) y fecha límite; editar, duplicar y eliminar                             | Notificaciones por correo de tareas o revisiones (el correo solo confirma y recupera)  |
-| Revisión por partes (hecha, aprobar, devolver, reabrir) e historial                                  | Roles de administrador (solo hay tutor y tutelado)                                     |
-| Filtros por tutelado y «solo por revisar»; marca de tareas vencidas                                  | Prioridades o etiquetas en las tareas                                                  |
+| Alta de tutelados con alias generado, invitaciones entre tutores (aceptar, rechazar, cancelar), responsable y relevo, quitar o salir de un tutelado, eliminar al tutelado y restablecer su contraseña | Reenviar el correo de confirmación                                                     |
+| Tareas con partes (hasta 50) y fecha límite; editar, duplicar y eliminar                             | Notificaciones por correo de tareas, revisiones o invitaciones (el correo solo confirma y recupera; el invitado ve la invitación en «Tutelados») |
+| Revisión por partes (hecha, aprobar, devolver, reabrir), marcar todo como hecho, completar la tarea e historial | Roles de administrador (solo hay tutor y tutelado)                                     |
+| Filtros por tutelado y por estado (con contadores); tareas desplegables; marca de tareas vencidas    | Prioridades o etiquetas en las tareas                                                  |
 | Perfil y cambio de contraseña                                                                        | Pruebas automáticas                                                                    |
 | Diseño adaptable a móvil y modo oscuro                                                               | HTTPS configurado por la aplicación (se supone un proxy delante)                       |
 | Despliegue con Docker, respaldo y restauración de la base                                            |                                                                                        |
@@ -130,11 +134,11 @@ Una herramienta propia y sencilla permite que un tutor reparta el trabajo en par
 | Actor                            | Descripción                                          | Qué hace                                                                                                                        |
 | -------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Visitante                        | Persona sin sesión                                   | Inicia sesión (con correo o alias), crea una cuenta de tutor, confirma su cuenta y solicita recuperar la contraseña             |
-| Tutor                            | Persona con sesión y rol `tutor`                     | Crea tutelados, vincula tutores, asigna, edita, duplica y elimina tareas, revisa partes, consulta el historial y gestiona su perfil |
-| Tutelado                         | Persona con sesión y rol `tutelado`; la crea un tutor | Ve sus tareas, marca partes como hechas, consulta el historial y gestiona su nombre y su contraseña                            |
+| Tutor                            | Persona con sesión y rol `tutor`                     | Crea tutelados, invita a otros tutores y responde invitaciones, asigna, edita, duplica y elimina tareas, revisa partes, consulta el historial y gestiona su perfil |
+| Tutelado                         | Persona con sesión y rol `tutelado`; la crea un tutor | Ve sus tareas, marca partes como hechas (una o todas), consulta el historial y gestiona su nombre y su contraseña                            |
 | Servidor SMTP (actor secundario) | Servicio de correo externo                           | Entrega los correos de confirmación y de recuperación                                                                           |
 
-Hay dos roles, `tutor` y `tutelado` (`usuarios.rol`). El permiso sobre cada tarea depende del rol y del vínculo con el tutelado.
+Hay dos roles, `tutor` y `tutelado` (`$_SESSION['rol']`); cada rol tiene su tabla. Como los ids de `tutores` y de `tutelados` son independientes, el id de la sesión siempre se usa junto con el rol. El permiso sobre cada tarea depende del rol y del vínculo con el tutelado.
 
 ---
 
@@ -144,35 +148,37 @@ Hay dos roles, `tutor` y `tutelado` (`usuarios.rol`). El permiso sobre cada tare
 
 | ID    | Requisito                                                                                                          | Prioridad | Dónde se implementa                                                       |
 | ----- | ------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------- |
-| RF-01 | Registrar una cuenta de tutor con nombre, correo, contraseña (6 a 72 caracteres) y repetición                      | Alta      | `LoginController::crear`, `Usuario::validarNuevaCuenta`                   |
+| RF-01 | Registrar una cuenta de tutor con nombre, correo, contraseña (6 a 72 caracteres) y repetición                      | Alta      | `LoginController::crear`, `Tutor::validarNuevaCuenta`                   |
 | RF-02 | Confirmar la cuenta con un enlace enviado por correo; el enlace no caduca                                          | Alta      | `LoginController::confirmar`, `Email::enviarConfirmacion`                 |
 | RF-03 | Iniciar sesión con correo (tutor) o alias (tutelado); bloquear 30 segundos tras 5 intentos fallidos                | Alta      | `LoginController::login`, `IntentoLogin`                                  |
 | RF-04 | Cerrar sesión                                                                                                      | Alta      | `LoginController::logout`                                                 |
-| RF-05 | Recuperar la contraseña de un tutor con un enlace que caduca en 1 hora                                             | Media     | `LoginController::olvide` y `reestablecer`, `Usuario::crearTokenRecuperacion` |
-| RF-06 | Crear un tutelado: el sistema genera su alias (nombre y número) y el tutor fija su contraseña inicial             | Alta      | `TutorController::crear_tutelado`, `Usuario::generarAlias`                |
+| RF-05 | Recuperar la contraseña de un tutor con un enlace que caduca en 1 hora                                             | Media     | `LoginController::olvide` y `reestablecer`, `Tutor::crearTokenRecuperacion` |
+| RF-06 | Crear un tutelado: el sistema genera su alias (nombre y número) y el tutor fija su contraseña inicial             | Alta      | `TutorController::crear_tutelado`, `Tutelado::generarAlias`                |
 | RF-07 | Restablecer la contraseña de un tutelado                                                                           | Media     | `TutorController::reset_password`                                         |
 | RF-08 | Invitar a otro tutor (debe aceptar), quitarlo o salir; el responsable se traspasa con aceptación y, si sale, elige relevo; el único tutor puede eliminar al tutelado | Media     | `TutorController::vincular`, `desvincular`, `proponer_responsable`, `responder_invitacion`, `cancelar_invitacion`, `eliminar_tutelado`; `Vinculo`, `Invitacion` |
 | RF-09 | Asignar una tarea a un tutelado vinculado, con título, descripción, fecha límite y una o más partes (máximo 50)     | Alta      | `TareaController::crear`, `views/tutor/nueva-tarea.php`, `nueva-tarea.js` |
 | RF-10 | Editar una tarea y sus partes (añadir, renombrar, reordenar y quitar)                                              | Media     | `TareaController::actualizar`                   |
 | RF-11 | Duplicar una tarea a otros tutelados del tutor, con las partes en pendiente                                        | Baja      | `TareaController::duplicar`                                               |
 | RF-12 | Eliminar una tarea con sus partes y su historial, con confirmación                                                 | Media     | `TareaController::eliminar`                                               |
-| RF-13 | Listar las tareas y filtrarlas por tutelado y por «solo por revisar»; marcar las vencidas                          | Alta      | `TareaController::index`, `Tarea::vencida`, `tutor.js`                    |
+| RF-13 | Listar las tareas y filtrarlas por tutelado y por estado (por revisar, pendientes, completas, todas) con contadores; marcar las vencidas | Alta      | `TareaController::index`, `Tarea::vencida`, `tutor.js`, `alumno.js`        |
 | RF-14 | Marcar una parte como hecha (solo el tutelado dueño de la tarea)                                                   | Alta      | `ParteController::marcar_hecha`, `alumno.js`                              |
-| RF-15 | Revisar una parte: aprobar, devolver con comentario o reabrir (solo un tutor vinculado)                            | Alta      | `ParteController::revisar`, `Parte::transicionar`                         |
+| RF-15 | Revisar una parte: aprobar (desde pendiente o por revisar), devolver con comentario o reabrir (solo un tutor vinculado) | Alta      | `ParteController::revisar`, `Parte::transicionar`                         |
 | RF-16 | Consultar el historial de cada tarea: quién hizo qué y cuándo                                                      | Media     | `TareaController::historial`, `Historial::registrar`, `comun.js`          |
 | RF-17 | Editar el perfil (nombre; el correo solo en tutores) y cambiar la contraseña verificando la actual                 | Media     | `PerfilController::perfil` y `cambiar_password`                           |
 | RF-18 | Menú lateral desplegable en móvil                                                                                  | Baja      | `src/js/app.js`                                                           |
+| RF-19 | Marcar como hechas, de una vez, todas las partes pendientes de una tarea (solo el tutelado dueño)                  | Media     | `ParteController::marcar_todas_hechas`, `alumno.js`                       |
+| RF-20 | Completar una tarea: aprobar de una vez todas las partes que aún no lo están (solo un tutor vinculado)             | Media     | `ParteController::completar_tarea`, `tutor.js`                            |
 
 ## 3.2 Requisitos no funcionales
 
 | ID     | Categoría      | Requisito                                                        | Cómo se cumple en el código                                                                                                     |
 | ------ | -------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| RNF-01 | Seguridad      | Contraseñas almacenadas con hash                                 | `Usuario::hashPassword` usa `password_hash` con `PASSWORD_BCRYPT`                                                               |
+| RNF-01 | Seguridad      | Contraseñas almacenadas con hash                                 | `ConPassword::hashPassword` (trait de `Tutor` y `Tutelado`) usa `password_hash` con `PASSWORD_BCRYPT`                                                               |
 | RNF-02 | Seguridad      | Acceso por rol y por vínculo                                     | `isAuth`, `isTutor`, `isTutelado` y `Vinculo::existe`; la API responde JSON 403 sin sesión o sin permiso                         |
 | RNF-03 | Seguridad      | Entradas y consultas controladas                                 | Token CSRF en cada POST (`verificarCsrf`); campos leídos solo como texto; `escape_string` y columnas en lista blanca (`columnaSegura`) |
 | RNF-04 | Seguridad      | Protección del navegador y de la sesión                          | CSP por entorno con nonce, `nosniff`, `Referrer-Policy`, cookie de sesión `HttpOnly` y `SameSite=Lax`; en producción los errores van al registro. En DOM Cloud salen desde PHP, salvo en los estáticos de `/build/` (LIM-16, resuelta en parte) |
 | RNF-05 | Seguridad      | Base de datos con el mínimo permiso                              | La aplicación usa `claudetask_app`, con solo `SELECT`, `INSERT`, `UPDATE` y `DELETE`; MySQL solo escucha en `127.0.0.1`          |
-| RNF-06 | Integridad     | Borrado en cascada                                               | Claves foráneas `ON DELETE CASCADE`: al borrar una tarea caen sus partes y su historial; al borrar un usuario, sus vínculos      |
+| RNF-06 | Integridad     | Borrado en cascada                                               | Claves foráneas `ON DELETE CASCADE`: al borrar una tarea caen sus partes y su historial; al borrar un tutor o un tutelado, sus vínculos, tareas, historial e invitaciones      |
 | RNF-07 | Portabilidad   | Entorno reproducible                                             | `docker-compose.yml` con PHP/Apache y MySQL; instalación desde cero comprobada (P-34)                                           |
 | RNF-08 | Configuración  | Secretos fuera del código                                        | Variables en `.env` (fuera del repositorio) leídas con `vlucas/phpdotenv`; `.env.example` como plantilla                        |
 | RNF-09 | Continuidad    | Respaldo y restauración de la base                               | `docker/respaldo.sh` y `docker/restaurar.sh`                                                                                    |
@@ -193,7 +199,7 @@ Hay dos roles, `tutor` y `tutelado` (`usuarios.rol`). El permiso sobre cada tare
 | Restricción | Las fuentes se cargan desde Google Fonts (necesita internet en el navegador)                                               |
 | Restricción | Los tutelados no tienen correo: no pueden recuperar su contraseña por sí mismos, la restablece un tutor                    |
 | Supuesto    | El servidor SMTP está configurado en `.env`                                                                                |
-| Supuesto    | Las claves de `.env` son propias de cada instalación; las de `.env.example` son solo un marcador                           |
+| Supuesto    | Las claves de `.env` son propias de cada instalación; las de `.env.example` deberían ser solo un marcador (en la copia revisada el 2026-12-07 no lo eran: LIM-24)                           |
 | Supuesto    | En producción hay un servidor o proxy con HTTPS delante del puerto 8082; la aplicación no termina TLS                      |
 
 ---
@@ -219,11 +225,11 @@ flowchart LR
         CU05("CU-05 Recuperar contraseña")
         CU06("CU-06 Crear tutelado")
         CU07("CU-07 Restablecer contraseña del tutelado")
-        CU08("CU-08 Vincular y desvincular tutores")
+        CU08("CU-08 Invitar, responder, traspasar y desvincular tutores")
         CU09("CU-09 Asignar tarea")
         CU10("CU-10 Editar, duplicar y eliminar tarea")
-        CU11("CU-11 Revisar partes")
-        CU12("CU-12 Marcar parte como hecha")
+        CU11("CU-11 Revisar partes y completar tarea")
+        CU12("CU-12 Marcar partes como hechas")
         CU13("CU-13 Consultar y filtrar tareas")
         CU14("CU-14 Ver historial")
         CU15("CU-15 Gestionar perfil y contraseña")
@@ -265,7 +271,7 @@ flowchart LR
 | **Actor**           | Visitante (actor secundario: servidor SMTP)                                                                                                                                                                                             |
 | **Requisito**       | RF-01                                                                                                                                                                                                                                   |
 | **Precondiciones**  | El visitante está en `/crear`                                                                                                                                                                                                           |
-| **Postcondiciones** | Se crea un usuario con rol `tutor`, `confirmado = 0`, contraseña con hash y un token aleatorio; se envía el correo de confirmación y se redirige a `/mensaje`                                                                            |
+| **Postcondiciones** | Se crea una fila en `tutores` con `confirmado = 0`, contraseña con hash y un token aleatorio; se envía el correo de confirmación y se redirige a `/mensaje`                                                                            |
 | **Flujo principal** | 1. Escribe nombre, correo, contraseña y repetición. 2. El sistema valida los campos. 3. Comprueba que el correo no exista. 4. Aplica el hash a la contraseña. 5. Genera el token y guarda el usuario. 6. Envía el correo. 7. Muestra el aviso. |
 | **Flujos alternos** | 2a. Campo vacío, nombre de más de 100 caracteres, contraseña fuera de 6 a 72 caracteres o contraseñas distintas: alerta de error. 3a. Correo ya registrado: «El usuario ya esta registrado». 6a. El correo no sale: se borra la cuenta y se avisa para reintentar. |
 
@@ -277,9 +283,9 @@ flowchart LR
 | **Actor**           | Tutor o tutelado (en el momento de entrar, un visitante)                                                                                                                                                                                                   |
 | **Requisito**       | RF-03                                                                                                                                                                                                                                                      |
 | **Precondiciones**  | La cuenta existe y está confirmada                                                                                                                                                                                                                         |
-| **Postcondiciones** | Se regenera el identificador de sesión y se guardan `id`, `nombre`, `rol` y `login`; el tutor va a `/dashboard` y el tutelado a `/mis-tareas`                                                                                                              |
-| **Flujo principal** | 1. Escribe correo (tutor) o alias (tutelado) y contraseña. 2. El sistema consulta el contador de intentos de ese identificador. 3. Si el texto lleva `@` busca por correo y exige rol tutor; si no, busca por alias y exige rol tutelado. 4. Compara con `password_verify`. 5. Borra el contador, inicia la sesión y redirige. |
-| **Flujos alternos** | 1a. Identificador o contraseña vacíos: alerta. 2a. Bloqueado: «Demasiados intentos. Espera N segundos». 4a. Cuenta inexistente, sin confirmar, de otro rol o contraseña incorrecta: el mismo mensaje «Usuario o contraseña incorrectos», y se suma un intento; al quinto se bloquea 30 segundos. |
+| **Postcondiciones** | Se regenera el identificador de sesión y se guardan `id`, `nombre`, `rol` y `login` (el `id` solo vale junto con el `rol`, porque cada rol tiene su tabla); el tutor va a `/dashboard` y el tutelado a `/mis-tareas`                                                                                                              |
+| **Flujo principal** | 1. Escribe correo (tutor) o alias (tutelado) y contraseña. 2. El sistema consulta el contador de intentos de ese identificador. 3. Si el texto lleva `@` busca por correo en `tutores`; si no, busca por alias en `tutelados`. 4. Compara con `password_verify`. 5. Borra el contador, inicia la sesión y redirige. |
+| **Flujos alternos** | 1a. Identificador o contraseña vacíos: alerta. 2a. Bloqueado: «Demasiados intentos. Espera N segundos». 4a. Cuenta inexistente, tutor sin confirmar o contraseña incorrecta: el mismo mensaje «Usuario o contraseña incorrectos», y se suma un intento; al quinto se bloquea 30 segundos. |
 
 ### Ficha CU-05: Recuperar contraseña
 
@@ -291,7 +297,7 @@ flowchart LR
 | **Precondiciones**  | La cuenta es de tutor y está confirmada                                                                                                                                                                                                                                |
 | **Postcondiciones** | Se guarda un token con caducidad (`token_expira`, 1 hora) y se envía el enlace; al usarlo se guarda la nueva contraseña con hash y `token` y `token_expira` quedan en `NULL`                                                                                           |
 | **Flujo principal** | 1. En `/olvide` escribe su correo. 2. El sistema genera el token y lo guarda. 3. Envía el enlace `/reestablecer?token=...`. 4. El tutor lo abre y escribe la nueva contraseña (6 a 72). 5. El sistema guarda el hash y limpia el token.                                  |
-| **Flujos alternos** | 1a. Correo inválido, inexistente, sin confirmar o de un tutelado: alerta de error. 3a. El correo no sale: alerta para reintentar. 4a. Token que no es de recuperación (por ejemplo, el de confirmar): «Token no valido». 4b. Token caducado: «El enlace ha caducado. Pide uno nuevo.» |
+| **Flujos alternos** | 1a. Correo inválido, inexistente o sin confirmar: alerta de error. 3a. El correo no sale: alerta para reintentar. 4a. Token que no es de recuperación (por ejemplo, el de confirmar): «Token no valido». 4b. Token caducado: «El enlace ha caducado. Pide uno nuevo.» |
 
 ### Ficha CU-06: Crear tutelado
 
@@ -301,9 +307,23 @@ flowchart LR
 | **Actor**           | Tutor                                                                                                                                                                                                                      |
 | **Requisito**       | RF-06                                                                                                                                                                                                                      |
 | **Precondiciones**  | Sesión de tutor; el tutor está en `/tutelados`                                                                                                                                                                             |
-| **Postcondiciones** | Se crea un usuario con rol `tutelado`, ya confirmado, con alias único y `creado_por` igual al tutor; se crea el vínculo entre ambos; el tutor ve el alias y la contraseña **una sola vez**                                  |
+| **Postcondiciones** | Se crea una fila en `tutelados` con alias único y `creado_por` igual al tutor (sin correo, token ni confirmación); se crea el vínculo entre ambos; el tutor ve el alias y la contraseña **una sola vez**                                  |
 | **Flujo principal** | 1. Escribe nombre, curso (opcional) y contraseña (mínimo 6). 2. El sistema valida. 3. Genera el alias (primer nombre sin acentos más un número no predecible). 4. Guarda el usuario con hash y crea el vínculo. 5. Muestra los datos. |
 | **Flujos alternos** | 2a. Nombre vacío o de más de 100 caracteres, curso de más de 60 o contraseña corta: JSON de error. 3a. No hay alias libre o el nombre no tiene letras: JSON de error.                                                     |
+
+### Ficha CU-08: Invitar, responder, traspasar y desvincular tutores
+
+| Campo               | Contenido |
+| ------------------- | --------- |
+| **ID / Nombre**     | CU-08 Invitar, responder, traspasar y desvincular tutores |
+| **Actor**           | Tutor vinculado al tutelado (quien invita o traspasa) y tutor invitado (quien responde) |
+| **Requisito**       | RF-08 |
+| **Precondiciones**  | Quien invita, propone, quita o sale está vinculado al tutelado; el invitado es un tutor registrado y confirmado |
+| **Postcondiciones** | Invitar solo crea una fila en `invitaciones`: no hay vínculo ni permisos hasta que el invitado acepta. Al aceptar un `vinculo` se crea la fila en `vinculos`; al aceptar un `responsable` o un `relevo` cambia `tutelados.creado_por` y, en el relevo, el responsable anterior sale del tutelado. Rechazar o cancelar borra la invitación |
+| **Flujo principal** | 1. En `/tutelados`, **Vincular tutor** y escribir el correo (`POST /api/vinculo`). 2. El servidor comprueba el vínculo de quien invita, que el correo sea de un tutor confirmado y que no esté ya vinculado ni invitado. 3. Guarda la invitación. 4. El invitado la ve en «Invitaciones pendientes» (con un contador en el menú) y pulsa **Aceptar** o **Rechazar** (`POST /api/invitacion/responder`). 5. Si acepta, se crea el vínculo. |
+| **Traspaso**        | El responsable propone a otro tutor ya vinculado como responsable (`POST /api/vinculo/responsable`); con `salir=1` es un relevo y, al aceptarse, quien propone sale. Solo puede haber una propuesta de responsable o relevo por tutelado: la nueva reemplaza a la anterior. Al aceptar se comprueba que quien invitó siga siendo el responsable; el cambio va en una transacción |
+| **Salir y quitar**  | Un tutor que no es responsable puede salir (`POST /api/vinculo/eliminar`); solo el responsable quita a otros. El responsable no sale por aquí: propone un relevo, o, si es el único tutor, elimina al tutelado con sus tareas, partes e historial (`POST /api/tutelado/eliminar`) |
+| **Flujos alternos** | 2a. Sin vínculo con el tutelado: 403. 2b. Correo sin tutor confirmado: 404. 2c. Ya vinculado o ya invitado: 400. 4a. Responder una invitación ajena o que ya no existe: 404; aceptar un traspaso que ya no vale: 400 y se borra. Cancelar una invitación: solo quien la envió o el responsable (403 en otro caso) |
 
 ### Ficha CU-09: Asignar tarea
 
@@ -324,10 +344,10 @@ flowchart LR
 | **ID / Nombre**     | CU-11 Revisar partes                                                                                                                                                                                                                                                 |
 | **Actor**           | Tutor vinculado al tutelado                                                                                                                                                                                                                                          |
 | **Requisito**       | RF-15                                                                                                                                                                                                                                                                |
-| **Precondiciones**  | La parte está *Por revisar* (para aprobar o devolver) o *Aprobada* (para reabrir)                                                                                                                                                                                    |
+| **Precondiciones**  | La parte está *Pendiente* o *Por revisar* (para aprobar), *Por revisar* (para devolver) o *Aprobada* (para reabrir)                                                                                                                                                                                    |
 | **Postcondiciones** | La parte cambia de estado, guarda el comentario (hasta 500 caracteres) y quién la revisó, y se añade una fila al historial                                                                                                                                           |
 | **Flujo principal** | 1. En el panel pulsa **Aprobar**, **Devolver** o **Reabrir**, con comentario opcional. 2. `tutor.js` envía `POST /api/parte/revisar`. 3. El servidor comprueba el vínculo. 4. `Parte::transicionar` aplica la regla. 5. Guarda, registra el historial y devuelve el progreso. |
-| **Flujos alternos** | 3a. Tutor no vinculado: 403. 4a. Transición no permitida (por ejemplo, aprobar algo que no está por revisar) o acción desconocida: 400 con el mensaje.                                                                                                               |
+| **Flujos alternos** | 3a. Tutor no vinculado: 403. 4a. Transición no permitida (por ejemplo, aprobar algo ya aprobado o devolver lo que no está por revisar) o acción desconocida: 400 con el mensaje. Variante **Completado** (`POST /api/tarea/completar`): aprueba todas las partes que aún no lo están y deja una fila de historial por cada una; 400 si ya estaban todas aprobadas.                                                                                                               |
 
 ### Ficha CU-12: Marcar parte como hecha
 
@@ -339,7 +359,7 @@ flowchart LR
 | **Precondiciones**  | La parte está en estado `pendiente` (nueva o devuelta)                                                                                                                                                                          |
 | **Postcondiciones** | La parte pasa a `hecha` («Esperando al tutor»), se borra el comentario anterior y se añade una fila al historial                                                                                                                |
 | **Flujo principal** | 1. En `/mis-tareas` pulsa **Ya lo hice** en una parte. 2. `alumno.js` envía `POST /api/parte/hecha`. 3. El servidor comprueba que la tarea es suya y que la parte sigue pendiente. 4. Guarda y registra el historial. 5. Responde `exito`. |
-| **Flujos alternos** | 3a. La tarea es de otro alumno: 403. 3b. La parte ya no está pendiente: 400. Un tutor que intente esta acción recibe 403.                                                                                                       |
+| **Flujos alternos** | 3a. La tarea es de otro alumno: 403. 3b. La parte ya no está pendiente: 400. Un tutor que intente esta acción recibe 403. Variante **Marcar todo como hecho** (`POST /api/tarea/hechas`, por la `url` de la tarea): marca como hechas todas las partes pendientes y deja una fila de historial por cada una; 400 si no hay ninguna pendiente.                                                                                                       |
 
 ## 4.2 Diagrama de flujo (proceso de negocio)
 
@@ -365,7 +385,7 @@ flowchart TD
 
 ## 4.3 Diagramas de estados
 
-**Figura 3. Estados de una cuenta de tutor.** Un tutelado nace ya confirmado y sin token: no pasa por este diagrama.
+**Figura 3. Estados de una cuenta de tutor.** Los tutelados no pasan por este diagrama: la tabla `tutelados` no tiene `token` ni `confirmado`.
 
 ```mermaid
 stateDiagram-v2
@@ -383,6 +403,7 @@ stateDiagram-v2
     [*] --> Pendiente: se crea la parte
     Pendiente --> PorRevisar: el tutelado pulsa Ya lo hice
     PorRevisar --> Aprobada: el tutor aprueba
+    Pendiente --> Aprobada: el tutor aprueba sin esperar al alumno
     PorRevisar --> Pendiente: el tutor devuelve con comentario
     Aprobada --> Pendiente: el tutor reabre
 ```
@@ -397,36 +418,52 @@ Los estados de la base de datos son `pendiente`, `hecha` y `aprobada`; en pantal
 
 ## 4.4 Modelo de datos
 
-**Figura 5. Diagrama entidad-relación (tomado de `claudetask.sql`).**
+**Figura 5. Diagrama entidad-relación (tomado de `esquema.sql`; `claudetask.sql` no trae `invitaciones`, LIM-23).**
 
 ```mermaid
 erDiagram
-    USUARIOS ||--o{ VINCULOS : "tutor_id"
-    USUARIOS ||--o{ VINCULOS : "tutelado_id"
-    USUARIOS ||--o{ TAREAS : "tutelado_id"
-    USUARIOS ||--o{ TAREAS : "creada_por"
+    TUTORES ||--o{ VINCULOS : "tutor_id"
+    TUTELADOS ||--o{ VINCULOS : "tutelado_id"
+    TUTELADOS ||--o{ TAREAS : "tutelado_id"
+    TUTORES ||--o{ TAREAS : "creada_por"
     TAREAS ||--o{ PARTES : contiene
     TAREAS ||--o{ HISTORIAL : registra
-    USUARIOS ||--o{ HISTORIAL : "por"
-    USUARIOS |o--o{ PARTES : "revisada_por"
-    USUARIOS |o--o{ USUARIOS : "creado_por"
+    TUTORES |o--o{ HISTORIAL : "por_tutor_id"
+    TUTELADOS |o--o{ HISTORIAL : "por_tutelado_id"
+    TUTORES |o--o{ PARTES : "revisada_por"
+    TUTORES |o--o{ TUTELADOS : "creado_por"
+    TUTELADOS ||--o{ INVITACIONES : "tutelado_id"
+    TUTORES ||--o{ INVITACIONES : "tutor_id, el invitado"
+    TUTORES ||--o{ INVITACIONES : "invitado_por"
 
-    USUARIOS {
+    TUTORES {
         int id PK
-        enum rol "tutor o tutelado"
         string nombre
-        string email UK "solo tutores"
-        string alias UK "solo tutelados"
-        string curso
+        string email UK
         string password "hash bcrypt"
         string token "puede ser nulo"
         int token_expira "solo recuperación"
         boolean confirmado
-        int creado_por FK
+    }
+    TUTELADOS {
+        int id PK
+        string nombre
+        string alias UK
+        string curso
+        string password "hash bcrypt"
+        int creado_por FK "tutor responsable"
     }
     VINCULOS {
         int tutor_id PK, FK
         int tutelado_id PK, FK
+    }
+    INVITACIONES {
+        int id PK
+        int tutelado_id FK
+        int tutor_id FK "el invitado"
+        int invitado_por FK
+        enum tipo "vinculo, responsable, relevo"
+        datetime creado_en
     }
     TAREAS {
         int id PK
@@ -452,7 +489,8 @@ erDiagram
         int tarea_id FK
         string parte
         enum accion "hecha, aprobar, devolver, reabrir"
-        int por FK
+        int por_tutor_id FK "una de las dos"
+        int por_tutelado_id FK "una de las dos"
         datetime creado_en
     }
     INTENTOS_LOGIN {
@@ -463,32 +501,50 @@ erDiagram
     }
 ```
 
-*Leyenda: PK = clave primaria, FK = clave foránea, UK = valor único. `INTENTOS_LOGIN` no se relaciona con otras tablas: su `clave` es el correo o el alias escrito en el acceso. `VINCULOS` une tutores con tutelados (relación de muchos a muchos). Borrados: al borrar una tarea caen sus partes y su historial; al borrar un usuario caen sus vínculos, sus tareas y su historial; `creado_por` y `revisada_por` pasan a `NULL`.*
+*Leyenda: PK = clave primaria, FK = clave foránea, UK = valor único. `INTENTOS_LOGIN` no se relaciona con otras tablas: su `clave` es el correo o el alias escrito en el acceso. `VINCULOS` une tutores con tutelados (relación de muchos a muchos). Los ids de `TUTORES` y de `TUTELADOS` son independientes: un mismo número puede existir en las dos tablas. En `HISTORIAL` se rellena una de las dos columnas `por_*` (lo cuida `Historial::registrar`; la base no tiene un `CHECK`). Borrados: al borrar una tarea caen sus partes y su historial; al borrar un tutor caen sus vínculos, sus tareas creadas, sus invitaciones y sus filas de historial; al borrar un tutelado caen sus vínculos, sus tareas, sus invitaciones y su historial; `creado_por` y `revisada_por` pasan a `NULL`.*
 
 ### Diccionario de datos
 
-**Tabla `usuarios`**
+**Tabla `tutores`**
 
-| Campo        | Tipo SQL                  | Nulo | Restricción                                  | Descripción                                                             |
-| ------------ | ------------------------- | ---- | -------------------------------------------- | ----------------------------------------------------------------------- |
-| id           | int unsigned              | No   | PK, autoincremental                          | Identificador                                                           |
-| rol          | enum('tutor','tutelado')  | No   | -                                            | Tipo de cuenta                                                          |
-| nombre       | varchar(255)              | No   | -                                            | Nombre visible (la aplicación admite hasta 100 caracteres)              |
-| email        | varchar(255)              | Sí   | UNIQUE                                       | Acceso del tutor; `NULL` en tutelados                                   |
-| alias        | varchar(60)               | Sí   | UNIQUE                                       | Acceso del tutelado (nombre y número); `NULL` en tutores                |
-| curso        | varchar(60)               | Sí   | -                                            | Curso del tutelado (opcional)                                           |
-| password     | varchar(255)              | No   | -                                            | Hash bcrypt                                                             |
-| token        | varchar(255)              | Sí   | -                                            | Token de confirmación o de recuperación                                 |
-| token_expira | int unsigned              | Sí   | -                                            | Hora Unix en que caduca el token de recuperación; `NULL` en el de confirmación |
-| confirmado   | tinyint(1)                | No   | Por defecto 0                                | 1 si la cuenta está confirmada (los tutelados se crean con 1)           |
-| creado_por   | int unsigned              | Sí   | FK → `usuarios.id`, ON DELETE SET NULL       | Tutor responsable del tutelado                                          |
+| Campo        | Tipo SQL     | Nulo | Restricción                     | Descripción                                                             |
+| ------------ | ------------ | ---- | ------------------------------- | ----------------------------------------------------------------------- |
+| id           | int unsigned | No   | PK, autoincremental             | Identificador (independiente del de `tutelados`)                        |
+| nombre       | varchar(255) | No   | -                               | Nombre visible (la aplicación admite hasta 100 caracteres)              |
+| email        | varchar(255) | No   | UNIQUE (`uq_tutor_email`)       | Acceso del tutor                                                        |
+| password     | varchar(255) | No   | -                               | Hash bcrypt                                                             |
+| token        | varchar(255) | Sí   | -                               | Token de confirmación o de recuperación                                 |
+| token_expira | int unsigned | Sí   | -                               | Hora Unix en que caduca el token de recuperación; `NULL` en el de confirmación |
+| confirmado   | tinyint(1)   | No   | Por defecto 0                   | 1 si la cuenta está confirmada                                          |
+
+**Tabla `tutelados`**
+
+| Campo      | Tipo SQL     | Nulo | Restricción                                   | Descripción                                         |
+| ---------- | ------------ | ---- | --------------------------------------------- | --------------------------------------------------- |
+| id         | int unsigned | No   | PK, autoincremental                           | Identificador (independiente del de `tutores`)      |
+| nombre     | varchar(255) | No   | -                                             | Nombre visible (la aplicación admite hasta 100)     |
+| alias      | varchar(60)  | No   | UNIQUE (`uq_tutelado_alias`)                  | Acceso del tutelado (nombre y número)               |
+| curso      | varchar(60)  | Sí   | -                                             | Curso (opcional)                                    |
+| password   | varchar(255) | No   | -                                             | Hash bcrypt                                         |
+| creado_por | int unsigned | Sí   | FK → `tutores.id`, ON DELETE SET NULL         | Tutor responsable                                   |
 
 **Tabla `vinculos`**
 
-| Campo       | Tipo SQL     | Nulo | Restricción                                  | Descripción      |
-| ----------- | ------------ | ---- | -------------------------------------------- | ---------------- |
-| tutor_id    | int unsigned | No   | PK compuesta, FK → `usuarios.id`, CASCADE    | Tutor vinculado  |
-| tutelado_id | int unsigned | No   | PK compuesta, FK → `usuarios.id`, CASCADE    | Tutelado         |
+| Campo       | Tipo SQL     | Nulo | Restricción                                      | Descripción      |
+| ----------- | ------------ | ---- | ------------------------------------------------ | ---------------- |
+| tutor_id    | int unsigned | No   | PK compuesta, FK → `tutores.id`, CASCADE         | Tutor vinculado  |
+| tutelado_id | int unsigned | No   | PK compuesta, FK → `tutelados.id`, CASCADE       | Tutelado         |
+
+**Tabla `invitaciones`** (solo está en `esquema.sql` y en `docker/migrar-invitaciones.sql`; LIM-23)
+
+| Campo        | Tipo SQL                                  | Nulo | Restricción                                              | Descripción                                                         |
+| ------------ | ----------------------------------------- | ---- | -------------------------------------------------------- | ------------------------------------------------------------------- |
+| id           | int unsigned                              | No   | PK, autoincremental                                      | Identificador                                                       |
+| tutelado_id  | int unsigned                              | No   | FK → `tutelados.id`, ON DELETE CASCADE                   | Tutelado al que se refiere                                          |
+| tutor_id     | int unsigned                              | No   | FK → `tutores.id`, ON DELETE CASCADE                     | Tutor invitado: es quien debe aceptar                               |
+| invitado_por | int unsigned                              | No   | FK → `tutores.id`, ON DELETE CASCADE                     | Tutor que envía la invitación                                       |
+| tipo         | enum('vinculo','responsable','relevo')    | No   | UNIQUE junto con `tutelado_id` y `tutor_id` (`uq_invitacion`) | `vinculo`: ser tutor; `responsable`: pasar a ser el responsable; `relevo`: igual, y quien invita sale al aceptar |
+| creado_en    | datetime                                  | No   | Por defecto `CURRENT_TIMESTAMP`                          | Cuándo se envió                                                     |
 
 **Tabla `tareas`**
 
@@ -496,8 +552,8 @@ erDiagram
 | ------------ | ------------ | ---- | ---------------------------------------- | ---------------------------------------- |
 | id           | int unsigned | No   | PK, autoincremental                      | Identificador interno                    |
 | url          | varchar(255) | No   | UNIQUE                                   | Identificador que usa la API             |
-| tutelado_id  | int unsigned | No   | FK → `usuarios.id`, ON DELETE CASCADE    | Alumno al que se asigna                  |
-| creada_por   | int unsigned | No   | FK → `usuarios.id`, ON DELETE CASCADE    | Tutor que la creó                        |
+| tutelado_id  | int unsigned | No   | FK → `tutelados.id`, ON DELETE CASCADE   | Alumno al que se asigna                  |
+| creada_por   | int unsigned | No   | FK → `tutores.id`, ON DELETE CASCADE     | Tutor que la creó                        |
 | titulo       | varchar(255) | No   | -                                        | Título                                   |
 | descripcion  | text         | Sí   | -                                        | Descripción (hasta 5000 en la aplicación)|
 | fecha_limite | date         | Sí   | -                                        | Fecha límite opcional                    |
@@ -513,18 +569,19 @@ erDiagram
 | estado       | enum('pendiente','hecha','aprobada')  | No   | Por defecto `pendiente`                    | Estado de la parte                                  |
 | comentario   | varchar(500)                          | No   | Por defecto vacío                          | Comentario del tutor al devolver o aprobar          |
 | devuelta     | tinyint(1)                            | No   | Por defecto 0                              | 1 si la última revisión fue una devolución          |
-| revisada_por | int unsigned                          | Sí   | FK → `usuarios.id`, ON DELETE SET NULL     | Último tutor que revisó                             |
+| revisada_por | int unsigned                          | Sí   | FK → `tutores.id`, ON DELETE SET NULL      | Último tutor que revisó                             |
 
 **Tabla `historial`**
 
-| Campo     | Tipo SQL                                        | Nulo | Restricción                              | Descripción                       |
-| --------- | ----------------------------------------------- | ---- | ---------------------------------------- | --------------------------------- |
-| id        | int unsigned                                    | No   | PK, autoincremental                      | Identificador                     |
-| tarea_id  | int unsigned                                    | No   | FK → `tareas.id`, ON DELETE CASCADE      | Tarea                             |
-| parte     | varchar(255)                                    | No   | -                                        | Título de la parte en ese momento |
-| accion    | enum('hecha','aprobar','devolver','reabrir')    | No   | -                                        | Qué ocurrió                       |
-| por       | int unsigned                                    | No   | FK → `usuarios.id`, ON DELETE CASCADE    | Quién lo hizo                     |
-| creado_en | datetime                                        | No   | Por defecto `CURRENT_TIMESTAMP`          | Cuándo                            |
+| Campo           | Tipo SQL                                        | Nulo | Restricción                              | Descripción                                   |
+| --------------- | ----------------------------------------------- | ---- | ---------------------------------------- | --------------------------------------------- |
+| id              | int unsigned                                    | No   | PK, autoincremental                      | Identificador                                 |
+| tarea_id        | int unsigned                                    | No   | FK → `tareas.id`, ON DELETE CASCADE      | Tarea                                         |
+| parte           | varchar(255)                                    | No   | -                                        | Título de la parte en ese momento             |
+| accion          | enum('hecha','aprobar','devolver','reabrir')    | No   | -                                        | Qué ocurrió                                   |
+| por_tutor_id    | int unsigned                                    | Sí   | FK → `tutores.id`, ON DELETE CASCADE     | Tutor que lo hizo (o `NULL` si lo hizo un tutelado) |
+| por_tutelado_id | int unsigned                                    | Sí   | FK → `tutelados.id`, ON DELETE CASCADE   | Tutelado que lo hizo (o `NULL` si lo hizo un tutor) |
+| creado_en       | datetime                                        | No   | Por defecto `CURRENT_TIMESTAMP`          | Cuándo                                        |
 
 **Tabla `intentos_login`**
 
@@ -535,7 +592,7 @@ erDiagram
 | intentos        | int          | No   | Por defecto 0       | Fallos seguidos (se reinicia al bloquear)            |
 | bloqueado_hasta | int unsigned | No   | Por defecto 0       | Hora Unix hasta la que está bloqueado (0 = no)       |
 
-*Charset: `utf8mb4` con colación `utf8mb4_unicode_ci`, motor InnoDB. `claudetask.sql` solo contiene el esquema, sin datos.*
+*Charset: `utf8mb4` con colación `utf8mb4_unicode_ci`, motor InnoDB. Hay dos archivos de esquema, sin datos: `claudetask.sql` (el que monta `docker-compose.yml` en el primer arranque; 7 tablas, **sin `invitaciones`**) y `esquema.sql` (volcado de MySQL 8.0.46 del 2026-12-07; 8 tablas, con `invitaciones`; trae `DROP TABLE IF EXISTS`, `AUTO_INCREMENT` y los nombres de claves que puso MySQL). Ver LIM-23. Una base antigua con la tabla `usuarios` se migra con `docker/migrar-separar-usuarios.sh` (8.4).*
 
 ## 4.5 Diagramas de secuencia
 
@@ -547,7 +604,7 @@ sequenceDiagram
     actor V as Visitante
     participant R as Router
     participant L as LoginController
-    participant U as Usuario
+    participant U as Tutor
     participant DB as MySQL
     participant E as Email
     participant S as Servidor SMTP
@@ -558,7 +615,7 @@ sequenceDiagram
     L->>DB: where email
     DB-->>L: sin resultado
     L->>U: hashPassword() y crearToken()
-    L->>DB: guardar() INSERT en usuarios
+    L->>DB: guardar() INSERT en tutores
     L->>E: enviarConfirmacion()
     E->>S: envía el correo con el enlace
     alt el correo sale
@@ -586,7 +643,8 @@ sequenceDiagram
     actor P as Tutor o tutelado
     participant L as LoginController
     participant I as IntentoLogin
-    participant U as Usuario
+    participant U as Tutor
+    participant A as Tutelado
     participant DB as MySQL
 
     P->>L: POST / con correo o alias y contraseña
@@ -596,11 +654,16 @@ sequenceDiagram
     alt bloqueado
         L-->>P: Demasiados intentos, espera N segundos
     else sin bloqueo
-        L->>U: where email (si lleva @) o where alias
-        U->>DB: SELECT en usuarios
-        alt rol esperado, confirmado y password_verify correcto
+        alt el texto lleva @
+            L->>U: where email
+            U->>DB: SELECT en tutores
+        else no lleva @
+            L->>A: where alias
+            A->>DB: SELECT en tutelados
+        end
+        alt cuenta encontrada, tutor confirmado y password_verify correcto
             L->>I: limpiar()
-            L->>L: session_regenerate_id y guarda la sesión
+            L->>L: session_regenerate_id y guarda id, nombre y rol
             L-->>P: redirige a /dashboard o a /mis-tareas
         else cualquier otro caso
             L->>I: fallar() suma un intento, al quinto bloquea 30 s
@@ -679,6 +742,62 @@ sequenceDiagram
     end
 ```
 
+**Figura 14. Invitación a un tutor y su respuesta.**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor T1 as Tutor que invita
+    participant JS as tutelados.js
+    participant R as Router
+    participant TC as TutorController
+    participant V as Vinculo
+    participant I as Invitacion
+    participant DB as MySQL
+    actor T2 as Tutor invitado
+
+    T1->>JS: Vincular tutor, escribe el correo
+    JS->>R: POST /api/vinculo con tutelado_id, correo y csrf
+    R->>TC: vincular()
+    TC->>V: existe(T1, tutelado)
+    alt T1 sin vínculo
+        TC-->>JS: JSON 403 No tienes permiso sobre este tutelado
+    else con vínculo
+        TC->>DB: Tutor::where email
+        alt no existe o no está confirmado
+            TC-->>JS: JSON 404
+        else ya vinculado o ya invitado
+            TC-->>JS: JSON 400
+        else
+            TC->>I: crearInvitacion(tutelado, T2, T1, vinculo)
+            I->>DB: INSERT IGNORE en invitaciones
+            TC-->>JS: JSON exito, invitación enviada
+        end
+    end
+    T2->>R: GET /tutelados
+    R->>TC: tutelados()
+    TC->>I: recibidas(T2)
+    TC-->>T2: Invitaciones pendientes, con contador en el menú
+    T2->>R: POST /api/invitacion/responder con id y aceptar
+    R->>TC: responder_invitacion()
+    alt la invitación no es de T2
+        TC-->>T2: JSON 404
+    else rechaza
+        TC->>DB: elimina la invitación
+        TC-->>T2: JSON exito, invitación rechazada
+    else acepta un vínculo
+        TC->>V: crearVinculo(T2, tutelado)
+        TC->>DB: elimina la invitación
+        TC-->>T2: JSON exito, ahora eres tutor
+    else acepta responsable o relevo
+        TC->>I: iniciar() transacción
+        TC->>V: cambiarResponsable(tutelado, T2)
+        TC->>V: quitar(T1, tutelado) solo si es relevo
+        TC->>I: quitarDeResponsable(tutelado) y confirmar()
+        TC-->>T2: JSON exito, ahora eres el responsable
+    end
+```
+
 ## 4.6 Diagrama de clases
 
 **Figura 10. Clases del sistema (modelos, controladores, router y correo).**
@@ -702,28 +821,39 @@ classDiagram
         +setAlerta(tipo, mensaje)
         +getAlertas()
     }
-    class Usuario {
-        +rol
-        +nombre
-        +email
-        +alias
-        +curso
+    class ConPassword {
+        <<trait>>
         +password
-        +token
-        +token_expira
-        +confirmado
-        +creado_por
-        +validarLoginDual()
-        +validarNuevaCuenta()
-        +validarTutelado()
-        +validar_perfil()
+        +password2
+        +password_actual
+        +password_nuevo
+        +validarPassword()
         +nuevo_password()
         +comprobar_password()
         +hashPassword()
+    }
+    class Tutor {
+        +nombre
+        +email
+        +token
+        +token_expira
+        +confirmado
+        +validarLogin()
+        +validarNuevaCuenta()
+        +validarEmail()
+        +validar_perfil()
         +crearToken()
         +crearTokenRecuperacion()
         +esTokenRecuperacion()
         +tokenCaducado()
+    }
+    class Tutelado {
+        +nombre
+        +alias
+        +curso
+        +creado_por
+        +validarTutelado()
+        +validar_perfil()
         +generarAlias(nombre)
     }
     class Tarea {
@@ -754,15 +884,33 @@ classDiagram
         +existe(tutor, tutelado)
         +crearVinculo(tutor, tutelado)
         +quitar(tutor, tutelado)
+        +cambiarResponsable(tutelado, tutor)
         +tutoresDe(tutelado)
         +tuteladosDe(tutor)
+    }
+    class Invitacion {
+        +tutelado_id
+        +tutor_id
+        +invitado_por
+        +tipo
+        +recibidas(tutor)
+        +contarRecibidas(tutor)
+        +deTutelado(tutelado)
+        +existe(tutelado, tutor, tipo)
+        +crearInvitacion(tutelado, tutor, por, tipo)
+        +quitarDeResponsable(tutelado)
+        +limpiar(tutelado, tutor)
+        +iniciar()
+        +confirmar()
+        +revertir()
     }
     class Historial {
         +tarea_id
         +parte
         +accion
-        +por
-        +registrar(tarea, parte, accion, por)
+        +por_tutor_id
+        +por_tutelado_id
+        +registrar(tarea, parte, accion, rol, porId)
     }
     class IntentoLogin {
         +clave
@@ -796,6 +944,10 @@ classDiagram
         +reset_password()
         +vincular()
         +desvincular()
+        +proponer_responsable()
+        +responder_invitacion()
+        +cancelar_invitacion()
+        +eliminar_tutelado()
     }
     class AlumnoController {
         +index()
@@ -815,29 +967,43 @@ classDiagram
     class ParteController {
         +marcar_hecha()
         +revisar()
-        +crear()
+        +marcar_todas_hechas()
+        +completar_tarea()
     }
     class Email {
         +enviarConfirmacion()
         +enviarInstrucciones()
     }
 
-    ActiveRecord <|-- Usuario
+    ActiveRecord <|-- Tutor
+    ActiveRecord <|-- Tutelado
     ActiveRecord <|-- Tarea
     ActiveRecord <|-- Parte
     ActiveRecord <|-- Vinculo
+    ActiveRecord <|-- Invitacion
     ActiveRecord <|-- Historial
     ActiveRecord <|-- IntentoLogin
+    ConPassword <.. Tutor : use
+    ConPassword <.. Tutelado : use
     Tarea "1" *-- "1..*" Parte : tarea_id
     Tarea "1" *-- "0..*" Historial : tarea_id
-    Usuario "1" --> "0..*" Tarea : tutelado_id
-    Vinculo ..> Usuario : tutor_id, tutelado_id
-    LoginController ..> Usuario
+    Tutelado "1" --> "0..*" Tarea : tutelado_id
+    Tutor "1" --> "0..*" Tarea : creada_por
+    Tutor "1" --> "0..*" Tutelado : creado_por
+    Vinculo ..> Tutor : tutor_id
+    Vinculo ..> Tutelado : tutelado_id
+    Invitacion ..> Tutor : tutor_id, invitado_por
+    Invitacion ..> Tutelado : tutelado_id
+    LoginController ..> Tutor
+    LoginController ..> Tutelado
     LoginController ..> IntentoLogin
     LoginController ..> Email
-    TutorController ..> Usuario
+    TutorController ..> Tutor
+    TutorController ..> Tutelado
     TutorController ..> Vinculo
-    PerfilController ..> Usuario
+    TutorController ..> Invitacion
+    PerfilController ..> Tutor
+    PerfilController ..> Tutelado
     TareaController ..> Tarea
     TareaController ..> Parte
     TareaController ..> Vinculo
@@ -853,6 +1019,8 @@ classDiagram
     Router ..> TareaController : invoca
     Router ..> ParteController : invoca
 ```
+
+*`models/Usuario.php` (clase de la tabla `usuarios`, anterior a la separación) sigue en el código pero ninguna clase la usa y no está en el diagrama (LIM-25).*
 
 ## 4.7 Arquitectura
 
@@ -870,7 +1038,7 @@ flowchart TB
         FC["public/index.php: controlador frontal y rutas"]
         RT["Router"]
         CT["Controllers: Login, Tutor, Alumno, Perfil, Tarea, Parte"]
-        MD["Models: ActiveRecord, Usuario, Tarea, Parte, Vinculo, Historial, IntentoLogin"]
+        MD["Models: ActiveRecord, Tutor, Tutelado, Tarea, Parte, Vinculo, Invitacion, Historial, IntentoLogin"]
         VW["Views: layout y plantillas PHP"]
         ML["Classes/Email: PHPMailer"]
         CF["includes: app, database, funciones"]
@@ -906,6 +1074,9 @@ flowchart TB
 | Active Record propio con `escape_string` y columnas en lista blanca | ORM o PDO con consultas preparadas | Simplicidad; la defensa depende de escapar y validar cada entrada       |
 | Dos roles con vínculo muchos a muchos                 | Un solo propietario por tarea        | Varios tutores pueden atender al mismo tutelado                         |
 | La tarea se divide en partes con revisión del tutor   | Estado único por tarea               | El tutor valida el avance paso a paso                                   |
+| Tutores y tutelados en tablas separadas (`tutores`, `tutelados`) | Una sola tabla `usuarios` con columna `rol` | Cada cuenta tiene solo las columnas que usa (el tutelado no tiene correo ni token). Coste: los ids se repiten entre tablas y el id de la sesión siempre va con el rol |
+| Un vínculo nuevo o un cambio de responsable es una invitación que el otro tutor acepta | Vincular al instante | Nadie obtiene permisos sobre un tutelado sin su aceptación; la invitación vive en `invitaciones` y no da permisos |
+| El tutor puede aprobar una parte aunque el alumno no la haya marcado | Aprobar solo lo marcado como hecho | Permite cerrar una tarea que el alumno hizo sin marcarla (comentario de `Parte::transicionar`) |
 | Estado de la tarea calculado desde sus partes         | Columna de estado en `tareas`        | Un solo origen de verdad: el estado de las partes                       |
 | API JSON para tareas y partes, con CSRF en cada POST  | Formularios con recarga              | Paneles fluidos sin recargar                                            |
 | Vite + SCSS                                           | CSS a mano o Gulp                    | Recarga en caliente y compilación de recursos                           |
@@ -936,9 +1107,11 @@ flowchart TB
 | GET       | `/api/historial`        | `TareaController::historial`            | Dueño o tutor vinculado   | Historial de una tarea               |
 | POST      | `/api/parte/hecha`      | `ParteController::marcar_hecha`         | Tutelado dueño            | Marcar una parte como hecha          |
 | POST      | `/api/parte/revisar`    | `ParteController::revisar`              | Tutor vinculado           | Aprobar, devolver o reabrir          |
+| POST      | `/api/tarea/hechas`     | `ParteController::marcar_todas_hechas`  | Tutelado dueño            | Marcar como hechas todas las partes pendientes |
+| POST      | `/api/tarea/completar`  | `ParteController::completar_tarea`      | Tutor vinculado           | Aprobar todas las partes que no lo están |
 | POST      | `/api/tutelado`         | `TutorController::crear_tutelado`       | Tutor                     | Crear tutelado                       |
 | POST      | `/api/tutelado/password`| `TutorController::reset_password`       | Tutor vinculado           | Restablecer su contraseña            |
-| POST      | `/api/vinculo`          | `TutorController::vincular`             | Tutor vinculado           | Vincular a otro tutor                |
+| POST      | `/api/vinculo`          | `TutorController::vincular`             | Tutor vinculado           | Invitar a otro tutor (no vincula hasta que acepte) |
 | POST      | `/api/vinculo/eliminar` | `TutorController::desvincular`          | Tutor vinculado           | Quitar un vínculo (no vale para que el responsable salga) |
 | POST      | `/api/vinculo/responsable` | `TutorController::proponer_responsable` | Responsable             | Proponer nuevo responsable (`salir=1`: relevo, el que propone sale al aceptarse) |
 | POST      | `/api/tutelado/eliminar` | `TutorController::eliminar_tutelado`   | Único tutor               | Eliminar al tutelado con sus tareas  |
@@ -953,7 +1126,7 @@ Todos los POST llevan el campo `csrf` (o la cabecera `X-CSRF-Token`); sin él re
 
 | Endpoint                         | Parámetros                                                         | Respuesta correcta                                                                   |
 | -------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `GET /api/tareas`                | `tutelado` (opcional), `porRevisar` (opcional)                     | `{ "tareas": [ { url, titulo, descripcion, fecha_limite, tutelado_id, vencida, progreso: {ok, total, completa}, partes: [ {id, titulo, estado, comentario, devuelta} ] } ] }` |
+| `GET /api/tareas`                | `tutelado` (opcional), `porRevisar` (opcional; los paneles ya no lo envían: filtran por estado en el navegador) | `{ "tareas": [ { url, titulo, descripcion, fecha_limite, tutelado_id, vencida, progreso: {ok, total, completa}, partes: [ {id, titulo, estado, comentario, devuelta} ] } ] }` |
 | `POST /api/tarea`                | `tutelado_id`, `titulo`, `descripcion`, `fecha_limite`, `partes[]` | `{ tipo: "exito", url, mensaje }`                                                    |
 | `POST /api/tarea/actualizar`     | `url`, `titulo`, `descripcion`, `fecha_limite`, `partes` (JSON `[{id, titulo}]`) | `{ tipo: "exito", mensaje }`                                           |
 | `POST /api/tarea/eliminar`       | `url`                                                              | `{ tipo: "exito", mensaje }`                                                         |
@@ -961,6 +1134,8 @@ Todos los POST llevan el campo `csrf` (o la cabecera `X-CSRF-Token`); sin él re
 | `GET /api/historial`             | `url`                                                              | `{ "historial": [ { parte, accion, por, cuando } ] }`                                |
 | `POST /api/parte/hecha`          | `id`                                                               | `{ tipo: "exito", mensaje }`                                                         |
 | `POST /api/parte/revisar`        | `id`, `accion` (`aprobar`, `devolver`, `reabrir`), `comentario`    | `{ tipo: "exito", progreso: {ok, total, completa} }`                                 |
+| `POST /api/tarea/hechas`         | `url`                                                              | `{ tipo: "exito", mensaje, marcadas }`                                               |
+| `POST /api/tarea/completar`      | `url`                                                              | `{ tipo: "exito", aprobadas, progreso: {ok, total, completa} }`                      |
 | `POST /api/tutelado`             | `nombre`, `curso`, `password`                                      | `{ tipo: "exito", nombre, alias, password }` (la contraseña solo se devuelve aquí)   |
 | `POST /api/tutelado/password`    | `id`, `password`                                                   | `{ tipo: "exito", mensaje }`                                                         |
 | `POST /api/vinculo`              | `tutelado_id`, `correo`                                            | `{ tipo: "exito", mensaje }` (crea una invitación; no vincula hasta que se acepte)     |
@@ -1001,7 +1176,7 @@ flowchart LR
     NAV -->|"HTTPS"| CDN
 ```
 
-*En el primer arranque, con el volumen vacío, MySQL ejecuta `01-claudetask.sql` (esquema) y `02-usuario.sh` (crea `claudetask_app` con permisos solo de datos). Las claves salen de `.env`.*
+*En el primer arranque, con el volumen vacío, MySQL ejecuta `01-claudetask.sql` (esquema) y `02-usuario.sh` (crea `claudetask_app` con permisos solo de datos). Las claves salen de `.env`. `claudetask.sql` no trae la tabla `invitaciones` (LIM-23).*
 
 **Despliegue en DOM Cloud (sin Docker).** La figura 12 es el entorno de desarrollo. En DOM Cloud no hay contenedores; la tabla compara los dos entornos con lo que se verificó en el despliegue (5.4, R6; receta en 8.2).
 
@@ -1056,17 +1231,17 @@ flowchart LR
 | Reestablecer            | `/reestablecer?token=` | Nueva contraseña (solo si el token es válido y no caducó)                                             |
 | Mensaje                 | `/mensaje`             | Aviso de correo enviado                                                                               |
 | Confirmar cuenta        | `/confirmar?token=`    | Resultado de la confirmación                                                                          |
-| Tareas (tutor)          | `/dashboard`           | Filtro por tutelado, casilla «Solo por revisar», tarjetas con partes, avance y acciones               |
+| Tareas (tutor)          | `/dashboard`           | Filtro por tutelado y chips de estado (Por revisar, Pendientes, Completas, Todas) con contadores; tarjetas desplegables con partes, avance y acciones (**Completado**, Editar, Duplicar, Historial, Eliminar) |
 | Nueva tarea             | `/crear-tarea`         | Tutelado, título, descripción, fecha límite y partes (**+ Añadir parte**)                             |
-| Tutelados               | `/tutelados`           | Alta de tutelado, datos de acceso (una sola vez), lista con tutores, vincular, quitar y restablecer   |
-| Mis tareas (tutelado)   | `/mis-tareas`          | Tarjetas con sus partes: **Ya lo hice**, *Esperando al tutor*, comentario del tutor, historial        |
+| Tutelados               | `/tutelados`           | Invitaciones pendientes (Aceptar, Rechazar), alta de tutelado, datos de acceso (una sola vez), lista con tutores y responsable, «Esperando respuesta» (Cancelar), Vincular tutor, Hacer responsable, Quitar, Salir, Eliminar tutelado (único tutor) y Restablecer contraseña |
+| Mis tareas (tutelado)   | `/mis-tareas`          | Chips de estado (Pendientes, Esperando al tutor, Completas, Todas) con contadores; tarjetas desplegables con sus partes: **Ya lo hice**, **Marcar todo como hecho**, *Esperando al tutor*, comentario del tutor, historial |
 | Perfil                  | `/perfil`              | Nombre y correo (tutor) o alias (tutelado, solo lectura); enlace a cambiar contraseña                 |
 | Cambiar contraseña      | `/cambiar-password`    | Contraseña actual y nueva                                                                             |
 | Ventanas del panel      | (en `/dashboard`)      | Editar tarea, Duplicar tarea, Historial; el historial también está en `/mis-tareas`                   |
 
-**Elementos comunes:** barra lateral con las opciones del rol (el tutor ve Tareas, Nueva tarea, Tutelados y Perfil; el tutelado, Mis tareas y Perfil); barra superior con el nombre, el rol y **Cerrar Sesión**; menú desplegable en móvil; modo claro y oscuro automáticos.
+**Elementos comunes:** barra lateral con las opciones del rol (el tutor ve Tareas, Nueva tarea, Tutelados, con un contador si tiene invitaciones sin responder, y Perfil; el tutelado, Mis tareas y Perfil); barra superior con el nombre, el rol y **Cerrar Sesión**; menú desplegable en móvil; modo claro y oscuro automáticos.
 
-> **[Completar]** Inserta capturas de cada pantalla: `![Figura 14. Panel de tareas del tutor](img/panel-tutor.png)`
+> **[Completar]** Inserta capturas de cada pantalla: `![Figura 15. Panel de tareas del tutor](img/panel-tutor.png)`
 
 ---
 
@@ -1078,7 +1253,7 @@ No se aplicó una metodología formal. El proceso real fue un desarrollo increme
 
 ## 5.2 Plan y cronograma
 
-Git registra los 30 commits del proyecto hasta `272405a` con la misma fecha, 2026-11-03, así que no se puede reconstruir un cronograma con duraciones y no se inventa uno. La tabla muestra el orden real de los pasos con sus commits.
+Git registra 54 commits (`commits.txt`, hasta `08a9909`, 2026-11-23). Los Pasos 1 a 10 comparten la fecha 2026-11-03 y el Paso 11 va del 2026-11-04 al 2026-11-05, así que no se puede reconstruir un cronograma con duraciones y no se inventa uno. La tabla muestra el orden real de los pasos con sus commits. El último commit, `08a9909` («cambios», 2026-11-23), reúne en uno solo todos los cambios del Paso 12, y `esquema.sql` es un volcado del 2026-12-07: el código revisado puede incluir cambios posteriores a ese commit que no consten en `commits.txt`.
 
 | Paso | Contenido                                                                          | Commits                                                                               |
 | ---- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -1094,8 +1269,10 @@ Git registra los 30 commits del proyecto hasta `272405a` con la misma fecha, 202
 | 9    | Errores y correo, tokens, usuario de base, CSP, respaldo, README, P-26 a P-35      | `c978a1f`, `c1a2919`, `2f334a3`, `7bfa426`, `f7414b2`, `6aa6283`, `5b581aa`, `941e8d1`, `563e2ff`, `6a96305` |
 | 10   | Documentación alineada con el sistema real (10a a 10d)                         | `6f9a8b9`, `1fe904c`, `73e90ac`, `5b54f42`, `56c8534`, `eb67270`, `272405a`                                |
 | 11 | P-36 a P-43 (11a), publicación en DOM Cloud (11b), P-44 con LIM-16 y LIM-17 (11c), P-45, ciclo de revisión (11d), P-46 en el servidor (11e), P-47, recorrido en el servidor (11f) LIM-18, cuentas de prueba en el servidor (11g) y P-48, rechazos en el servidor (11h) y LIM-19, zona horaria del servidor (11i) y limpieza de código con P-49 (11j) y P-50 con LIM-20, cierre de B1 y B4 (11k) y P-51, reabrir y rechazos con una tarea ajena en el servidor (11l), P-52 y P-53, registro de errores de PHP y recorrido en el navegador en un sitio de pruebas (11m) y LIM-19 resuelta en parte con P-54, hora del historial en la zona del navegador (11n) y P-55 a P-57, charset de la conexión, alias sin `iconv` y correo de confirmación contra Ethereal, con la decisión de usar solo Ethereal (11o), `nosniff` y `Referrer-Policy` desde PHP con LIM-16 resuelta en parte (11p), sin `X-Powered-By` (11q), ruta `/api/parte` sin uso quitada (11r) y registro del despliegue en el publicado con P-58, P-59 y las decisiones del 2026-11-05 (11s) | `244d0f5` (11a), `d428585` (11b), `d8852dd` (11c), `4782b14` (11d), `207dc2c` (11e), `19e805f` (11f), `a3909fe` (11g), `dcbcdf0` (11h), `3aa234f` (11i), `ec8357d` (11j), `1a295e8` (11k), `232d168` (11l), `d741ac2` (11n, solo `comun.js`), `1d2ad7a` (11m y registro de 11n), `12f3881` (11o), `2410736` (11p), `61dab42` (11q), `c16d246` (11r), `8d37318` (11s) |
+| 12   | Separación de `usuarios` en `tutores` y `tutelados`, tabla `invitaciones` y traspaso de responsable, aprobar una parte pendiente, `POST /api/tarea/hechas` y `POST /api/tarea/completar`, filtros por estado y tarjetas desplegables, `esquema.sql` y scripts de migración. Sin pruebas | `08a9909` (el mensaje del commit es «cambios» y no permite separar los cambios de cada punto) |
+| 11 (cierre) | Hash de 11s en 5.2, metodología y roles confirmados por el autor (11t) y vueltos a pendientes (11u) | `3a99b7f`, `5dc1fdb`, `c958319` |
 
-**Pendiente para la Versión 1.0:** que otra persona haga el ciclo solo con el `README.md` (7.2), insertar las capturas (4.10), confirmar la metodología (5.1) y los roles (5.3), y que el autor haga la limpieza de la base del publicado antes de la presentación o de abrir el sitio al público (LIM-18, aceptada con esa condición; debe dejar al menos un tutor con clave fuerte, porque sin SMTP no se registran tutores nuevos, LIM-15). La publicación en DOM Cloud está hecha y se actualizó el 2026-11-05 por `git pull` (8.2); P-44, P-46, P-47, P-48, P-51, P-58 y P-59 son del servidor publicado. Siguen abiertas, sin compromiso de fecha: la cadena del certificado (LIM-17), los estáticos de `/build/` sin `nosniff` ni `Referrer-Policy` (LIM-16, resuelta en parte), los respaldos manuales con restauración no probada en el servidor (LIM-10) y el correo del publicado (LIM-15, aceptada: solo Ethereal).
+**Pendiente para la Versión 1.0:** que otra persona haga el ciclo solo con el `README.md` (7.2), insertar las capturas (4.10), confirmar la metodología (5.1) y los roles (5.3), y que el autor haga la limpieza de la base del publicado antes de la presentación o de abrir el sitio al público (LIM-18, aceptada con esa condición; debe dejar al menos un tutor con clave fuerte, porque sin SMTP no se registran tutores nuevos, LIM-15). La publicación en DOM Cloud está hecha y se actualizó el 2026-11-05 por `git pull` (8.2); P-44, P-46, P-47, P-48, P-51, P-58 y P-59 son del servidor publicado. Siguen abiertas, sin compromiso de fecha: la cadena del certificado (LIM-17), los estáticos de `/build/` sin `nosniff` ni `Referrer-Policy` (LIM-16, resuelta en parte), los respaldos manuales con restauración no probada en el servidor (LIM-10) y el correo del publicado (LIM-15, aceptada: solo Ethereal). Con el Paso 12 se suman: cargar `invitaciones` en `claudetask.sql` (LIM-23), reemplazar los valores de `.env.example` y rotar las claves si eran reales (LIM-24), migrar la base del publicado antes de desplegar el código nuevo (LIM-26) y repetir las pruebas afectadas (7.1).
 
 ## 5.3 Roles y responsabilidades
 
@@ -1111,13 +1288,14 @@ Probabilidad e impacto son una estimación del autor al 2026-11-03, no una medic
 
 | ID  | Riesgo                                                                                                    | Probabilidad | Impacto | Mitigación                                                                                                          |
 | --- | --------------------------------------------------------------------------------------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| R1  | Uso malicioso por fallos de seguridad que no se hayan encontrado (los conocidos están resueltos, sección 10) | Baja         | Alto    | 58 pruebas pasan y P-44 pasa en parte; quedan LIM-01, LIM-02, LIM-11 a LIM-13 y LIM-16, esta resuelta en parte (7.3)                         |
+| R1  | Uso malicioso por fallos de seguridad que no se hayan encontrado (los conocidos están resueltos, sección 10) | Baja         | Alto    | 58 pruebas pasan y P-44 pasa en parte; quedan LIM-01, LIM-02, LIM-11 a LIM-13 y LIM-16, esta resuelta en parte (7.3); todas son de la versión anterior al Paso 12 y no se repitieron (7.1)                         |
 | R2  | Los correos de confirmación y recuperación tardan o no salen (SMTP síncrono, LIM-07)                      | Media        | Alto    | Se probó el envío contra Ethereal (P-57); sin SMTP real en el sitio publicado, aceptado (LIM-15); en DOM Cloud ver R7 |
 | R3  | Pérdida de datos si se borra el volumen de MySQL o la cuenta del servidor                                 | Media        | Alto    | `docker/respaldo.sh` y `docker/restaurar.sh` (P-32) en Docker; en el servidor de publicación los respaldos son manuales, con phpMyAdmin (Exportar); la restauración no se probó allí (LIM-10)   |
 | R4  | Versiones de dependencias que cambien o no existan                                                        | Media        | Medio   | `composer.lock` y `package-lock.json` fijan los paquetes; el `Dockerfile` fija `php:8.5.12-apache` y la base es `mysql:8.0` |
 | R5  | Un solo desarrollador conoce el sistema                                                                   | Media        | Medio   | Mantener esta documentación actualizada y la prueba de usabilidad con otra persona (7.2)                            |
 | R6  | El servidor de publicación (DOM Cloud) no usa Docker, Apache ni MySQL 8, y el sistema depende de ellos      | Media        | Medio   | Ver abajo                                                                                                           |
 | R7  | Límites del plan Lite de DOM Cloud (transferencia, almacenamiento, cortafuegos de salida)                                                                    | Media        | Medio   | Ver abajo                                                                                                           |
+| R8  | La base del publicado (esquema con `usuarios`) no coincide con el código nuevo (`tutores`, `tutelados`, `invitaciones`) y el despliegue por `git pull` no migra el esquema | Alta | Alto | Ver abajo |
 
 **R6.** DOM Cloud no usa Docker: según su documentación (consultada el 2026-11-03) sirve con NGINX y php-fpm y trae MariaDB, no MySQL 8. ClaudeTask se desplegó allí (el registro del despliegue del runner lleva fecha 2026-11-03; la receta está en 8.2). El 2026-11-05 se montó además un segundo sitio de pruebas desechable (8.2) donde se hicieron P-52 a P-57; el autor lo eliminó después (confirmado por él el 2026-11-05) y esas pruebas no se pueden repetir allí. R6 pasó de Alta/Alto a Media/Medio el 2026-11-05 (criterio de Claude por delegación del autor, no una medición): el sistema ya funciona y está probado en el publicado, pero tres diferencias del entorno aparecieron tarde (conexión `latin1`, `iconv` con `LC_CTYPE=C` y hora en UTC), así que no baja a Baja.
 
@@ -1143,6 +1321,8 @@ Probabilidad e impacto son una estimación del autor al 2026-11-03, no una medic
 Mitigación: el registro de errores de PHP se comprobó en el sitio de pruebas (P-52), no en el publicado; el recorrido en el navegador con un tutelado creado desde la interfaz se hizo en el sitio de pruebas (P-53) y en el publicado solo la creación, el alias y la entrada (P-58); `nosniff` y `Referrer-Policy` salen desde PHP (Paso 11p, P-59), salvo en los estáticos de `/build/` (LIM-16); cambiar o borrar las cuentas de prueba del servidor antes de presentar o abrir el sitio al público (LIM-18, aceptada con esa condición); los respaldos son manuales, con phpMyAdmin (LIM-10, R3).
 
 **R7.** El sitio está en el plan Lite de DOM Cloud: 1,5 USD al mes, según el autor y el blog oficial de DOM Cloud, que también da un tope de 20 GB de transferencia al mes. Otras cifras (5 GiB de almacenamiento, 6 sitios y 3 usuarios) salen de un sitio de terceros (freetier.co) y no se confirmaron en la documentación oficial. Lo que la documentación consultada el 2026-11-03 decía del plan gratuito (cortafuegos de salida permanente que bloquea las conexiones salientes salvo una lista de sitios, puerto 25 bloqueado con relay por el 587 o una API REST, aviso en `*.dom.my.id` y caducidad a los 60 días) no se verificó para el Lite. La lista de sitios permitidos no se revisó, así que no se sabe si el SMTP elegido cabe en ella. Mitigación: confirmar los límites del Lite en el portal, probar el SMTP desde el servidor antes de elegirlo, hacer respaldos fuera del servidor y usar un dominio propio si no se quiere el dominio `domcloud.dev`.
+
+**R8.** Probabilidad e impacto son una estimación de Claude al 2026-12-07, no una medición. Según este documento, la base del publicado se cargó el 2026-11-04 con un volcado local de `usuarios` (6 filas) y no consta que se haya migrado después. El código de `08a9909` busca a los tutores en `tutores` y a los tutelados en `tutelados`: contra la base antigua, el acceso y los paneles fallarían (inferencia, no se probó). `docker/migrar-separar-usuarios.sh` usa `docker exec` y el usuario `root` de MySQL en Docker, así que no sirve tal cual en DOM Cloud, y no se verificó qué permisos tiene allí el usuario de la cuenta para la migración (LIM-14). Mitigación propuesta, sin hacer: respaldo manual con phpMyAdmin antes de tocar nada (LIM-10), ensayar la migración en una base desechable y no ejecutar `git pull` en el publicado hasta que la base esté migrada (8.2). Ver LIM-23 y LIM-26.
 
 ## 5.5 Recursos y costos
 
@@ -1186,14 +1366,18 @@ claudetask/
 ├── Router.php               # Clase MVC\Router (rutas y render de vistas)
 ├── controllers/
 │   ├── LoginController.php  # Acceso, registro, confirmación y recuperación
-│   ├── TutorController.php  # Panel del tutor, tutelados y vínculos
+│   ├── TutorController.php  # Panel del tutor, tutelados, invitaciones y vínculos
 │   ├── TareaController.php  # API de tareas e historial
-│   ├── ParteController.php  # API de partes: añadir, marcar hecha y revisar
+│   ├── ParteController.php  # API de partes: marcar hecha, revisar, marcar todo y completar
 │   ├── AlumnoController.php # «Mis tareas» del tutelado
 │   └── PerfilController.php # Perfil y cambio de contraseña
 ├── models/
 │   ├── ActiveRecord.php     # Clase base con CRUD y consultas
-│   ├── Usuario.php          # Tutores y tutelados, tokens, alias
+│   ├── ConPassword.php      # Trait: contraseña con hash, comprobarla y cambiarla
+│   ├── Tutor.php            # Tutores: correo, tokens de confirmación y recuperación
+│   ├── Tutelado.php         # Tutelados: alias, curso, responsable (creado_por)
+│   ├── Invitacion.php       # Invitaciones pendientes entre tutores
+│   ├── Usuario.php          # Sin uso: clase de la tabla `usuarios` anterior (LIM-25)
 │   ├── Tarea.php
 │   ├── Parte.php            # Estados y transiciones de una parte
 │   ├── Vinculo.php          # Relación tutor-tutelado
@@ -1218,9 +1402,11 @@ claudetask/
 │   └── scss/                # base, componentes, auth, dashboard, dark
 ├── vite-plugins/
 │   └── scss-auto-index.js   # Mantiene los _index.scss de src/scss
-├── docker/                  # Dockerfile, apache.conf, initdb/, respaldo.sh, restaurar.sh, crear-usuario-bd.sh
+├── docker/                  # Dockerfile, apache.conf, initdb/, respaldo.sh, restaurar.sh, crear-usuario-bd.sh,
+│                            # migrar-separar-usuarios.sh/.sql, migrar-invitaciones.sql
 ├── docker-compose.yml
-├── claudetask.sql           # Esquema de la base de datos
+├── claudetask.sql           # Esquema que monta Docker (7 tablas, sin `invitaciones`: LIM-23)
+├── esquema.sql              # Volcado del esquema completo (8 tablas, con `invitaciones`)
 ├── .env.example             # Plantilla de variables de entorno
 ├── README.md                # Instalación y manuales
 └── composer.json / package.json / vite.config.js
@@ -1246,7 +1432,7 @@ claudetask/
 | N.º   | Decisión                                                                                                              | Motivo                                                                                                          |
 | ----- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | DT-01 | La API identifica cada tarea por `url` (`md5(uniqid())`) en lugar del id numérico                                     | Evita exponer ids consecutivos. El permiso no depende de ocultar la URL: el servidor comprueba el vínculo en cada petición |
-| DT-02 | Dos clases de token en `usuarios.token`: confirmación (sin caducidad) y recuperación (caduca en 1 hora); cada ruta rechaza el del otro | Verifica el correo del tutor y limita la vida del enlace de recuperación. No existe «reenviar confirmación» (LIM-05) |
+| DT-02 | Dos clases de token en `tutores.token`: confirmación (sin caducidad) y recuperación (caduca en 1 hora); cada ruta rechaza el del otro | Verifica el correo del tutor y limita la vida del enlace de recuperación. No existe «reenviar confirmación» (LIM-05) |
 | DT-03 | Los paneles cargan las tareas una vez como JSON desde `/api/tareas` y se actualizan con la respuesta de cada acción   | Evita recargar la página (RNF-14)                                                                               |
 | DT-04 | Los permisos se deciden en el servidor por rol y por vínculo; la API responde JSON 403 sin sesión o sin permiso       | El cliente no decide nada; los endpoints API no llaman a `isAuth()` antes de `isTutor(true)` o `isTutelado(true)` para que, sin sesión, den JSON y no una redirección |
 | DT-05 | El tutelado no tiene correo: el sistema genera su alias y el tutor fija su contraseña inicial y la restablece         | Los tutelados no usan correo (ver 3.3)                                                                          |
@@ -1256,6 +1442,9 @@ claudetask/
 | DT-09 | Token CSRF en cada POST y una sola regla de entorno, `esDesarrollo()`, que decide la CSP, el uso de Vite y los errores | En desarrollo Vite necesita una CSP más abierta; en producción la CSP es estricta, con nonce, y se usan los archivos compilados |
 | DT-10 | La aplicación usa un usuario de base propio (`claudetask_app`) con solo `SELECT`, `INSERT`, `UPDATE` y `DELETE`        | La aplicación no puede crear ni borrar tablas                                                                   |
 | DT-11 | Borrado en cascada en la base de datos                                                                                | Mantener la integridad: al borrar una tarea caen sus partes y su historial (RNF-06)                            |
+| DT-12 | Tutores y tutelados en tablas separadas; el id de la sesión siempre va con `$_SESSION['rol']`                       | Cada cuenta guarda solo lo que usa. Los ids de las dos tablas son independientes, así que ningún permiso puede decidirse solo con el id |
+| DT-13 | Vincular a otro tutor y traspasar la responsabilidad son invitaciones (`invitaciones`) que el otro tutor acepta       | Nadie obtiene permisos sobre un tutelado sin aceptarlo; aceptar un traspaso va en una transacción |
+| DT-14 | El tutor puede aprobar una parte pendiente, y existen las acciones en bloque «marcar todo como hecho» y «completar»   | Cerrar tareas sin repetir una acción por parte; cada parte deja su propia fila de historial |
 
 ---
 
@@ -1266,6 +1455,14 @@ claudetask/
 Las pruebas de ClaudeTask son las **P-01 a P-59** de la sección 13, con su método, su fecha (2026-11-03; P-43 a P-50, 2026-11-04; P-51 a P-59, 2026-11-05) y su resultado. Los CP-01 a CP-24 que tenía esta sección eran de UpTask (proyectos, `tareas.js`, `/proyecto?id=`): no se ejecutaron y se retiraron. La relación de cada requisito con sus pruebas está en la sección 11.
 
 **Resultado:** 58 pasan y P-44 pasa en parte (faltaban `nosniff` y `Referrer-Policy`, que el Paso 11p añadió y P-59 comprobó, LIM-16, y la cadena del certificado está incompleta, LIM-17). P-14, P-15 y P-16 fallaron, se corrigieron y se repitieron; P-35 mostró el fallo con el guion antes del cambio. P-33 pasó tras reiniciar el contenedor. En P-26 y P-34 falló el procedimiento de prueba, no el código. P-31 consta «según lo indicado por el usuario», sin resultado por acción. P-36 a P-43 no encontraron fallos ni cambiaron código; dejaron registradas tres limitaciones nuevas (LIM-11 a LIM-13). P-44 no cambió código y dejó dos limitaciones nuevas (LIM-16 y LIM-17). P-45, P-46, P-47 y P-48 no encontraron fallos ni cambiaron código. P-49 comprobó la limpieza de código del Paso 11j (paquetes y estilos sin uso) y no encontró fallos. P-50 comprobó el cierre de B1 y B4 del Paso 11k (método sin uso eliminado y extensiones PDO sin uso quitadas de la imagen) y no encontró fallos. P-51 no encontró fallos ni cambió código. P-52 y P-53 se hicieron en un sitio de pruebas y no cambiaron código; P-53 dejó una anomalía sin explicar (la descripción de una tarea quedó guardada sin la «P» inicial) y no cambió nada. P-54 comprobó el cambio de código del Paso 11n (LIM-19) y no encontró fallos. P-55 y P-56 partieron de dos fallos vistos en el sitio de pruebas (la conexión de PHP en latin1 y el alias que perdía la letra acentuada), que se corrigieron en el Paso 11o y se midieron de nuevo; P-57 no cambió código. P-58 y P-59 se hicieron en el servidor publicado y no cambiaron código: P-58 comprobó el juego de caracteres, la migración de la tarea 16, el alias con tilde y la hora del historial tras desplegar `12f3881`; P-59 comprobó las cabeceras, `X-Powered-By` y la ruta `/api/parte` tras los Pasos 11p a 11r.
+
+**Estado tras el commit `08a9909` (2026-12-07).** Ninguna de las pruebas P-01 a P-59 se repitió con el código nuevo, que separa `usuarios` en `tutores` y `tutelados`, añade `invitaciones`, deja aprobar una parte pendiente y añade `POST /api/tarea/hechas` y `POST /api/tarea/completar`. Los resultados de este apartado valen para la versión anterior. Con el cambio, sin haberlo ejecutado, es esperable que:
+
+- P-23 a P-26, P-35, P-37, P-38, P-40, P-43 y P-45 deban repetirse contra `tutores` y `tutelados`, porque leen o restauran filas de `usuarios` con SQL;
+- P-28 y P-32 cuenten 6 tablas y ahora sean 7 (`claudetask.sql`) u 8 (`esquema.sql`);
+- P-39 ya no describa el comportamiento: vincular crea una invitación y no un vínculo;
+- P-45 pruebe «aprobar una parte pendiente da 400», que ahora da 200 (`Parte::transicionar`);
+- P-21, P-31 y P-53 usen la interfaz anterior (casilla «Solo por revisar», tarjetas sin desplegar).
 
 **Cobertura por área**
 
@@ -1307,11 +1504,15 @@ Las pruebas de ClaudeTask son las **P-01 a P-59** de la sección 13, con su mét
 
 **Requisitos sin prueba numerada**
 
-Tras P-36 a P-43, todos los requisitos funcionales tienen al menos una prueba numerada. Solo queda uno sin ella:
+Tras P-36 a P-43 todos los requisitos funcionales tenían al menos una prueba numerada. Con el código de `08a9909` quedan sin prueba:
 
-| Requisito | Qué falta registrar                                              |
-| --------- | ---------------------------------------------------------------- |
-| RNF-13    | No hay prueba: se comprueba leyendo el código                    |
+| Requisito | Qué falta registrar |
+| --------- | ------------------- |
+| RF-08     | Invitar, aceptar, rechazar, cancelar, traspasar el cargo de responsable, relevo y eliminar al tutelado. P-39 probó el vínculo directo, que ya no existe |
+| RF-19     | `POST /api/tarea/hechas` (marcar todo como hecho) |
+| RF-20     | `POST /api/tarea/completar` (aprobar todas las partes) |
+| RF-15     | Aprobar una parte pendiente (P-45 esperaba 400) |
+| RNF-13    | No hay prueba: se comprueba leyendo el código |
 
 El ciclo de revisión con éxito (devolver, aprobar, reabrir y el cierre de la tarea con todas las partes aprobadas) lo registra P-45 (9.1, OE3 y OE4); P-34 lo recorrió a mano.
 
@@ -1380,22 +1581,26 @@ Los ERR-01 a ERR-20 se redactaron al leer el código de UpTask, la base de Claud
 | LIM-20 | `npm audit` informa de 2 vulnerabilidades en las dependencias de desarrollo: `esbuild` (moderada) y `vite` (marcada «alta»). Reproducido el 2026-11-04 con el `package-lock.json` del Paso 11j (`vite` 5.4.21, `esbuild` 0.21.5): son 9 advisories, 1 de `esbuild` (GHSA-67mh-4wv8-2f99: cualquier web puede enviar peticiones al servidor de desarrollo y leer la respuesta) y 8 agrupados bajo `vite` (1 alta, 1 baja y 6 moderadas); la «alta» es de `launch-editor` en Windows (GHSA-587h-7wmj-h5pm) y `launch-editor` no está en el lock. El arreglo que propone `npm audit` es `npm audit fix --force`, que instalaría `vite` 8.3.5, un cambio mayor, y no se ejecutó. Verificado: las versiones del lock; que `launch-editor` no aparece en él; que la receta de DOM Cloud solo ejecuta `npm ci` y `npm run build` (8.2); que `vite.config.js` escucha en `0.0.0.0:5173` y que `docker-compose.yml` publica ese puerto. Inferencia: que lo publicado (`public/build/`) no se ve afectado y que los avisos son del servidor de desarrollo (por sus títulos); no se comprobó si `vite` 5.4.21 es vulnerable a cada advisory, porque el informe solo compara rangos de versiones. Aceptada el 2026-11-04 (el autor delegó la decisión): subir `vite` a 8 exigiría repetir P-30 y las 10 páginas. Regla: no dejar `npm run dev` abierto en una red ajena | Aceptada |
 | LIM-21 | `Tarea::vencida()` compara `fecha_limite` con `date('Y-m-d')` de PHP y el código no fija la zona. En local PHP está en UTC (medido el 2026-11-05); en DOM Cloud es una inferencia (las líneas del registro de P-52 llevan «UTC»; no se midió con `date_default_timezone_get()`). Si es así, una tarea con fecha límite de hoy aparece «Vencida» desde las 20:00 de La Paz y no desde la medianoche. Se vio al leer el código en el Paso 11n; P-54 solo cubrió la hora del historial y este caso no se probó. Aceptada por el autor el 2026-11-05: no se fija la zona en PHP (fijarla exigiría prueba en los dos entornos); si PHP del servidor está en UTC (inferencia), una tarea con fecha límite de hoy sale «Vencida» desde las 20:00 de La Paz | Aceptada |
 | LIM-22 | Hasta el Paso 11o la conexión de PHP no fijaba el juego de caracteres y en DOM Cloud caía en `latin1` (medido en el sitio de pruebas, P-55): allí «Lucía» estaba guardada como `4C7563C383C2AD61` (8 bytes) y no como `4C7563C3AD61`, y los emojis ya eran «?», sin recuperación posible. Resuelta en el publicado el 2026-11-05 (P-58): medición de solo lectura por bytes de las 9 columnas de texto (`usuarios.nombre`, `email`, `alias` y `curso`; `tareas.titulo` y `descripcion`; `partes.titulo` y `comentario`; `historial.parte`); la única fila dañada era la descripción de la tarea 16 «C naturales» (`43C383C2A96C756C6173206D61647265`, «CÃ©lulas madre»), migrada con `UPDATE` exacto (`WHERE id = 16 AND HEX(descripcion) = ...`) a `43C3A96C756C6173206D61647265` («Células madre»), comprobado por `SELECT`. Los usuarios 5 y 6 («Lucía») ya estaban bien codificados: la inferencia anterior era falsa y no se sabe por qué (inferencia: vienen del volcado local). Con respaldo previo (LIM-10). Los emojis perdidos antes no se pueden medir; el resto no tiene texto no ASCII. La reparación `CONVERT(CAST(CONVERT(col USING latin1) AS BINARY) USING utf8mb4)` se probó con texto de ejemplo, en 2 filas del sitio de pruebas y en esa fila del publicado | Resuelta |
+| LIM-23 | `claudetask.sql`, que monta `docker-compose.yml` en el primer arranque, no trae la tabla `invitaciones`: solo está en `esquema.sql` y en `docker/migrar-invitaciones.sql`. El README (sección 6) dice que una instalación nueva ya la trae en `esquema.sql`, pero el compose no monta ese archivo. Verificado leyendo `claudetask.sql`, `esquema.sql` y `docker-compose.yml`; no se ejecutó una instalación. Como el menú del tutor cuenta las invitaciones en cada página (`views/templates/sidebar.php`) y `/tutelados` las lista, con PHP 8.1 o superior mysqli lanza una excepción si la tabla no existe, así que lo esperable es que las páginas del tutor fallen en una instalación nueva (inferencia). La receta de DOM Cloud (8.2) carga también `claudetask.sql`. Salida propuesta, sin hacer: añadir la tabla a `claudetask.sql` o montar `esquema.sql` en su lugar | Abierta  |
+| LIM-24 | `.env.example` de la copia revisada trae valores que no son marcadores: contraseñas largas de base de datos y de root de MySQL, usuario y clave de un buzón Ethereal, y varios valores con la primera letra cortada (por ejemplo `DB_HOST`, `MAIL_HOST`, `APP_URL` y `ENVIRONMENT`). No se copian aquí. `.gitignore` excluye `.env.*` salvo `.env.example`, así que ese archivo no está ignorado; si está en git y el repositorio es público (DOM Cloud lo clona de GitHub público), esos valores quedan expuestos. Contradice 3.3 y 8.2. Acción propuesta, sin hacer: reemplazarlo por marcadores y, si las claves son reales o se usaron, cambiarlas | Abierta  |
+| LIM-25 | `models/Usuario.php` (modelo de la tabla `usuarios`) sigue en el código, pero ninguna clase lo usa (`grep` de `Usuario` en `.php`) y la tabla ya no existe en `claudetask.sql` ni en `esquema.sql`. Es código muerto; usarlo fallaría. Propuesta: borrarlo | Abierta  |
+| LIM-26 | La base del publicado (cargada el 2026-11-04 con `usuarios`) no consta migrada, y `docker/migrar-separar-usuarios.sh` y `.sql` están pensados para Docker (`docker exec`, `root`, procedimientos temporales y `DELIMITER`); no se verificó que sirvan en DOM Cloud (LIM-14). Desplegar el código nuevo con `git pull` sobre la base antigua no está probado y se espera que falle (5.4, R8). Una base migrada deja la tabla antigua como `usuarios_old` hasta que se borre a mano. `docker/respaldo.sh` busca la sentencia que crea la tabla `tutores` y descarta como incompleto el respaldo de una base antigua | Abierta  |
 
 ## 7.4 Seguridad
 
-Estado al 2026-11-05. Las pruebas son las de la sección 13.
+Estado al 2026-11-05; el código de `08a9909` (2026-12-07) se revisó leyendo, sin pruebas nuevas (7.1). Las pruebas son las de la sección 13.
 
 | Aspecto           | Estado actual                                                                                                                                                       | Pruebas                 | Pendiente                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------ |
 | Contraseñas       | Hash bcrypt (`password_hash`); de 6 a 72 caracteres al registrarse; el tutelado solo exige 6 (LIM-06)                                                               | P-25, P-26, P-32, P-38, P-43 | Subir el mínimo; límite de intentos al cambiarla (LIM-11)|
 | Autenticación     | Solo cuentas confirmadas; bloqueo de 30 s tras 5 intentos; mensaje único de error; `session_regenerate_id(true)` al entrar                                          | P-15, P-27, P-36, P-37| Ninguno                                                |
-| Autorización      | Por rol y por vínculo (`Vinculo::existe`); la API responde JSON 403 sin sesión o sin permiso. En DOM Cloud (P-48): 403 sin sesión, con rol equivocado y sin vínculo, con el mensaje que corresponde a cada caso | P-01 a P-11, P-48 | Ninguno                                                |
+| Autorización      | Por rol y por vínculo (`Vinculo::existe`); una invitación no da permisos hasta que el invitado la acepta; la API responde JSON 403 sin sesión o sin permiso. En DOM Cloud (P-48): 403 sin sesión, con rol equivocado y sin vínculo, con el mensaje que corresponde a cada caso | P-01 a P-11, P-48 | Ninguno                                                |
 | Inyección SQL     | Valores escapados, columnas en lista blanca, `find` con entero; el usuario de base no puede crear ni borrar tablas                                                   | P-17, P-27, P-28        | Consultas preparadas, como mejora futura               |
 | XSS               | Salida escapada (`s()` y `esc()`), `textContent` donde basta y CSP estricta con nonce en producción                                                                  | P-16 a P-20, P-30       | Ninguno                                                |
 | CSRF              | Token por sesión en cada POST (campo `csrf` o cabecera `X-CSRF-Token`)                                                                                              | P-07                    | Ninguno                                                |
 | Tokens            | 32 caracteres hexadecimales aleatorios; el de recuperación caduca en 1 hora; el de confirmación no caduca y cada ruta rechaza el del otro                            | P-24, P-26, P-35        | «Reenviar confirmación» (LIM-05)                       |
 | Sesión            | Cookie `HttpOnly` y `SameSite=Lax` (`Secure` si `APP_URL` es https); `logout` solo vacía `$_SESSION` (LIM-02)                                                       | P-13, P-29, P-43      | Cerrar otras sesiones al cambiar la contraseña (LIM-12) |
-| Secretos          | `.env` fuera del repositorio; claves propias de cada instalación; MySQL solo en `127.0.0.1`                                                                         | P-27, P-28, P-34        | Ninguno                                                |
+| Secretos          | `.env` fuera del repositorio; claves propias de cada instalación; MySQL solo en `127.0.0.1`                                                                         | P-27, P-28, P-34        | Reemplazar los valores de `.env.example` por marcadores (LIM-24)                                                |
 | Cabeceras | CSP por entorno; `nosniff` y `Referrer-Policy` desde PHP (`enviarCabecerasSeguridad`, Paso 11p) y, en Docker, también desde `docker/apache.conf`; sin `X-Powered-By` (Paso 11q); sin sourcemaps; `/build/` sin listado; manifest de Vite no público. En DOM Cloud (P-44, P-46 y P-59): CSP con nonces iguales en las 10 páginas y cookie correctas; `nosniff` y `Referrer-Policy` salen en las páginas, la API y los 404 de la aplicación, no en los estáticos de `/build/` (LIM-16) | P-29, P-30, P-33, P-44, P-46, P-59 | Revisar la CSP si hay un proxy (LIM-08); cabeceras en los estáticos de DOM Cloud (LIM-16) |
 | Errores | En producción los errores van al registro y no a la pantalla; el registro de PHP quedó vacío en las 10 páginas probadas; en DOM Cloud solo se comprobó que no salgan errores en pantalla (P-46) y que su registro consta vacío tras P-47; P-52 comprobó en el sitio de pruebas que el registro captura un aviso y un error fatal sin mostrarlos en pantalla (en el publicado es una inferencia) | P-30, P-46, P-52 | Ninguno |
 | Respaldo          | En Docker: `docker/respaldo.sh` y `docker/restaurar.sh`; en DOM Cloud: manual, con phpMyAdmin (Exportar), sin restauración probada (LIM-10) | P-32 (solo Docker) | Restauración probada en el servidor (LIM-10) |
@@ -1421,7 +1626,7 @@ Estado al 2026-11-05. Las pruebas son las de la sección 13.
 La guía paso a paso está en [`README.md`](README.md), sección 1 (así no se mantiene dos veces). Resumen:
 
 1. `cp .env.example .env`; generar `DB_PASS` y `MYSQL_ROOT_PASSWORD` aleatorias; completar `MAIL_*` y `APP_URL`.
-2. `docker compose up -d --build`. La primera vez MySQL importa `claudetask.sql` (carpeta `docker-entrypoint-initdb.d`) y crea el usuario de la aplicación con `docker/initdb/02-usuario.sh` (solo `SELECT`, `INSERT`, `UPDATE`, `DELETE` sobre `claudetask`). Esos scripts solo corren con el volumen vacío.
+2. `docker compose up -d --build`. La primera vez MySQL importa `claudetask.sql` (carpeta `docker-entrypoint-initdb.d`) y crea el usuario de la aplicación con `docker/initdb/02-usuario.sh` (solo `SELECT`, `INSERT`, `UPDATE`, `DELETE` sobre `claudetask`). Esos scripts solo corren con el volumen vacío. **Aviso:** `claudetask.sql` no trae la tabla `invitaciones` (LIM-23).
 3. `docker exec -it claudetask_php npm run dev` (Vite, en desarrollo).
 4. Abrir `http://localhost:8082`.
 
@@ -1473,6 +1678,7 @@ commands:
 - `source` reemplaza el contenido de `public_html` en cada despliegue; por eso la receta vuelve a crear el `.env` y compila `public/build/`. `$USERNAME`, `$PASSWORD`, `$DATABASE` y `$DOMAIN` los rellena DOM Cloud.
 - Las tres últimas líneas cargan `claudetask.sql` y **solo se ejecutan la primera vez**: sin `CREATE TABLE IF NOT EXISTS`, repetirlas da error por tablas existentes. Para actualizar el código la receta no se volvió a ejecutar: el 2026-11-05 el publicado se actualizó por SSH con `git pull` (abajo). Usar la receta sin esas tres líneas sigue sin probarse.
 - Para cargar datos de un volcado propio con phpMyAdmin, hay que quitar el prefijo `` `claudetask`. `` de sus `DROP TABLE`; se hizo así con el volcado local.
+- Con el código de `08a9909` la receta cargaría `claudetask.sql`, que no trae `invitaciones` (LIM-23); y una base ya cargada con `usuarios` hay que migrarla antes de desplegar (LIM-26). Ninguna de las dos cosas se probó en DOM Cloud.
 - `MAIL_HOST`, `MAIL_USERNAME` y `MAIL_PASSWORD` quedan vacíos: el autor decidió el 2026-11-05 usar solo Ethereal y no abrir otro SMTP (LIM-15, aceptada). Ethereal recibe los correos pero no los entrega; desde el sitio de pruebas sí se llegó a él (P-57) y desde el publicado no se probó.
 - Se dejaron fuera de la receta `phpinfo.php` y `display_errors`: con `ENVIRONMENT=production` los errores van al registro y no a la pantalla.
 
@@ -1480,7 +1686,7 @@ commands:
 
 **Actualizar el sitio publicado (verificado el 2026-11-05).** `~/public_html` es un repositorio git con `origin` en `https://github.com/JCChoqueM/Santi-Task` (clon filtrado, `[blob:none]`); `public/build` y `vendor` están en `.gitignore`; el `.env` lo genera la receta y `git pull` no lo toca. Procedimiento:
 
-1. `git fetch origin` y `git diff --stat`: si cambia `package-lock.json` hace falta `npm ci`; si cambia `claudetask.sql` o `composer.*` hay que pensar en una migración o en Composer, que no se hacen solos (nunca `composer update`).
+1. `git fetch origin` y `git diff --stat`: si cambia `package-lock.json` hace falta `npm ci`; si cambia `claudetask.sql` o `composer.*` hay que pensar en una migración o en Composer, que no se hacen solos (nunca `composer update`). **El Paso 12 cambia el esquema** (`usuarios` pasa a `tutores` y `tutelados`, y hay una tabla nueva): antes del `git pull` hay que migrar la base del publicado, con respaldo previo (LIM-10, LIM-26, R8).
 2. Desde la terminal local, un guion enviado con `ssh santi-task@wdc.domcloud.co 'bash -l -s'` (la clave de la cuenta `santi-task` se escribe cuando el comando se detiene): comprobar con `command -v` que existen `node`, `npm` y `php`; mostrar versiones, `git log --oneline` y `git status --short`; copiar `public/build` a `~/build_antes_NN`; `git pull origin main`; `php -l` de cada PHP cambiado; `npm ci`; `npm run build`; `curl -sSk` a la raíz (solo prueba que responde, no que la base funcione).
 3. Vuelta atrás si falla: `cd ~/public_html && git reset --hard <hash anterior> && rm -rf public/build && cp -a ~/build_antes_NN public/build`.
 4. Si el cambio toca texto con tilde o la conexión, comprobar en el navegador cómo se ve un texto con tilde antes y después de migrar.
@@ -1505,6 +1711,8 @@ Hay dos roles. El manual completo está en [`README.md`](README.md): sección 2 
 | Agregar un modelo            | Crear la clase en `models/` que extienda `ActiveRecord` con `$tabla` y `$columnasDB`                    |
 | Respaldo de la base          | `bash docker/respaldo.sh` (guarda `respaldos/claudetask-<fecha>.sql`, permisos 600)                     |
 | Restaurar un respaldo        | `bash docker/restaurar.sh respaldos/claudetask-<fecha>.sql` (pide `si`; reemplaza los datos)             |
+| Migrar una base antigua (tabla `usuarios`) | `bash docker/migrar-separar-usuarios.sh`: respaldo previo, crea `tutores` y `tutelados` conservando los ids, reparte `historial.por` en `por_tutor_id` y `por_tutelado_id`, y deja la tabla antigua como `usuarios_old` (borrarla a mano al comprobar). Ejecutarlo **antes** de arrancar con el código nuevo; con la copia antigua de `respaldo.sh` o con `SALTAR_RESPALDO=1` si el respaldo ya se hizo (leído en el script, no ejecutado) |
+| Añadir `invitaciones` a una base que ya existía | `docker exec -i -e MYSQL_PWD="<clave root>" claudetask_mysql mysql -uroot claudetask < docker/migrar-invitaciones.sql` (se puede repetir: usa `CREATE TABLE IF NOT EXISTS`) |
 | Ver registros                | `docker logs claudetask_php` (PHP y Apache) y `docker logs claudetask_mysql`                             |
 | Reconstruir recursos         | `docker exec claudetask_php npm run prod` (compila a `public/build/` y pone `ENVIRONMENT=production`)    |
 | Cambiar de modo              | `ENVIRONMENT` en `.env` entre `development` y `production`; después, `docker restart claudetask_php`     |
@@ -1522,19 +1730,20 @@ Evaluación al 2026-11-05 de los objetivos de la sección 2.1, contra las prueba
 
 | Objetivo                                        | Estado                    | Evidencia                                                                                                                                                                                                                               |
 | ----------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OE1 Registro de tutores con confirmación        | Cumplido                  | Registro, correo, confirmación y token de un solo uso: P-23, P-24, P-26, P-35 y el recorrido de P-34. Una cuenta con `confirmado = 0` no entra y no se revela el motivo: P-37 (RF-03). El tutelado nace con `confirmado = 1` y alias generado (`TutorController::crear_tutelado`, `Usuario::generarAlias`): P-40 y el recorrido de P-34 |
+| OE1 Registro de tutores con confirmación        | Cumplido                  | Registro, correo, confirmación y token de un solo uso: P-23, P-24, P-26, P-35 y el recorrido de P-34. Una cuenta con `confirmado = 0` no entra y no se revela el motivo: P-37 (RF-03). El tutelado no tiene confirmación (la tabla `tutelados` no tiene esa columna) y nace con alias generado (`TutorController::crear_tutelado`, `Tutelado::generarAlias`): P-40 y el recorrido de P-34 |
 | OE2 Acceso por rol y por vínculo                | Cumplido                  | P-01 a P-06 (un tutor sin vínculo no ve ni modifica), P-08 a P-11 (un tutelado no usa funciones de tutor y solo ve lo suyo), P-12 y P-13 (sesión), P-07 (CSRF) y P-38, P-39, P-41 y P-42 (permiso por vínculo al restablecer, vincular, duplicar y filtrar)                                                                          |
 | OE3 Asignación y revisión de tareas por partes | Cumplido | P-45 recorre el ciclo completo: marcar hecha, devolver con comentario, aprobar, reabrir y el cierre de la tarea con todas las partes aprobadas (`completa = true`), con los rechazos por estado. P-34 lo recorrió a mano; P-01, P-02, P-08 y P-09 comprueban los rechazos por permiso |
 | OE4 Trazabilidad en el historial | Cumplido | La tabla `historial` guarda tarea, parte, acción, autor (`por`) y fecha (`creado_en`), verificado en `claudetask.sql` y `models/Historial.php`. P-17 registra que el historial crece (7 a 9) y P-05 y P-20 cubren el permiso y el modal. P-45: 9 filas con acción, parte, autor y fecha, en el orden de las acciones, iguales para el tutor y para el tutelado, y sin filas por las acciones rechazadas |
 | OE5 Recuperación de acceso                      | Cumplido                  | El tutor restablece su contraseña con un enlace de 1 hora: P-25, P-26. Un tutor restablece la de un tutelado: P-38 (RF-07). Cambiar la propia contraseña con la sesión abierta: P-43                                                                                      |
 | OE6 Entorno reproducible y con respaldo         | Cumplido                  | Instalación desde cero con solo el README: P-34 (y P-28 para el arranque de la base). Respaldo y restauración: P-32. Falta que otra persona repita el ciclo sola con el README (Versión 1.0)                                              |
 
-**Resumen:** 6 cumplidos (OE1 a OE6); ninguno parcial ni incumplido. Lo que sigue sin prueba numerada (RNF-13 y la prueba de usabilidad con otra persona) está en 7.1 y 7.2.
+**Resumen:** 6 cumplidos (OE1 a OE6); ninguno parcial ni incumplido. Esa evaluación y toda la evidencia (P-01 a P-59) son de la versión anterior al Paso 12: el diseño nuevo mantiene los seis objetivos, pero no se repitieron las pruebas con el código de `08a9909` (7.1) y OE6 tiene además el hallazgo LIM-23 (una instalación nueva no crea `invitaciones`). Lo que sigue sin prueba numerada (RNF-13 y la prueba de usabilidad con otra persona) está en 7.1 y 7.2.
 
 ## 9.2 Limitaciones
 
-- Las limitaciones de seguridad y operación están en 7.3 (LIM-01 a LIM-22).
+- Las limitaciones de seguridad y operación están en 7.3 (LIM-01 a LIM-26).
 - Lo que el alcance excluye (sección 2.2): correo y recuperación propia para los tutelados, reenviar la confirmación, notificaciones por correo de tareas o revisiones, rol de administrador, prioridades y etiquetas, pruebas automáticas y HTTPS configurado por la aplicación.
+- Código del Paso 12 sin probar: tablas `tutores` y `tutelados`, invitaciones y traspaso de responsable, `POST /api/tarea/hechas`, `POST /api/tarea/completar` y aprobar una parte pendiente (7.1).
 - Pruebas: todas son manuales o con `curl`; no se probó en Safari (WebKit); falta la prueba de usabilidad con otra persona (7.2).
 - No probado en el sitio publicado: que registre errores como el de pruebas (P-52), un recorrido completo con tareas que empiece creando un tutelado desde la interfaz y los botones «Ya lo hice», aprobar y devolver en el navegador (P-53 los probó en el sitio de pruebas, ya eliminado), el correo (P-57), `mysqldump` y la restauración, y la zona de PHP (LIM-21, aceptada). Sí se probó en el publicado el juego de caracteres de su conexión y la migración de sus datos con tilde (LIM-22), el alias con tilde, la hora del historial (P-58) y las cabeceras (P-59). Reabrir y los rechazos con una tarea o parte ajena (actualizar, duplicar, eliminar, marcar hecha, aprobar y reabrir) se probaron en P-51, con una tarea desechable y no con las tareas existentes.
 
@@ -1544,7 +1753,7 @@ Son propuestas que salen de lo que el alcance excluye (2.2) y de las limitacione
 
 - «Reenviar confirmación» (LIM-05).
 - Envío de correo asíncrono, para quitar los 3 a 5 segundos de LIM-07.
-- Notificaciones por correo de tareas y revisiones.
+- Notificaciones por correo de tareas, revisiones e invitaciones.
 - Prioridades y etiquetas en las tareas.
 - Consultas preparadas en lugar de escape de valores (7.4).
 - Pruebas automáticas (PHPUnit) y migraciones de base de datos.
@@ -1604,6 +1813,10 @@ Esta sección reemplaza el «Plan de corrección y endurecimiento» que se redac
 | Avisos de `npm audit` (`vite` y `esbuild`, solo servidor de desarrollo)                                | LIM-20 (aceptada)                   |
 | Consultas preparadas en lugar de escape de valores                                                     | Mejora futura (7.4)                 |
 | Antes de publicar: `ENVIRONMENT=production`, `APP_URL` con https y revisar la CSP si hay un proxy      | LIM-08 (abierta)                    |
+| `claudetask.sql` no trae la tabla `invitaciones`                                                       | LIM-23 (abierta)                    |
+| `.env.example` con valores que no son marcadores                                                       | LIM-24 (abierta)                    |
+| `models/Usuario.php` sin uso                                                                           | LIM-25 (abierta)                    |
+| Base del publicado sin migrar a `tutores` y `tutelados`                                                | LIM-26 (abierta), 5.4 R8            |
 | Publicar en DOM Cloud: desplegado y actualizado a `12f3881` y, por el comportamiento visto, con los Pasos 11p a 11r; P-44, P-46, P-47, P-48, P-51, P-58 y P-59 probaron cabeceras, archivos públicos, inicio de sesión, las 10 páginas, el ciclo de una tarea, reabrir, los rechazos con una tarea ajena, el juego de caracteres, el alias con tilde y la hora del historial; el recorrido completo con un tutelado creado desde la interfaz y el control del registro de errores se hicieron en el sitio de pruebas (P-52 y P-53), ya eliminado; respaldos manuales y sin SMTP (LIM-10 y LIM-15, aceptadas); limpieza de la base antes de presentar (LIM-18) | LIM-10, LIM-14 a LIM-18, 5.4 R6 y R7  |
 
 ---
@@ -1616,30 +1829,32 @@ La columna «Prueba» remite a la sección 13. «Sin P» significa que ninguna p
 
 | Requisito                            | Caso de uso | Diseño                | Código                                                                         | Prueba                                   |
 | ------------------------------------ | ----------- | --------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
-| RF-01 Registrar cuenta               | CU-01       | Fig. 1, 2, 3, 6       | `LoginController::crear`, `Usuario::validarNuevaCuenta`                        | P-15, P-16, P-22, P-23, P-34             |
+| RF-01 Registrar cuenta               | CU-01       | Fig. 1, 2, 3, 6       | `LoginController::crear`, `Tutor::validarNuevaCuenta`                        | P-15, P-16, P-22, P-23, P-34             |
 | RF-02 Confirmar cuenta               | CU-02       | Fig. 3, 6             | `LoginController::confirmar`, `Email::enviarConfirmacion`                      | P-23, P-24, P-26, P-35                   |
 | RF-03 Iniciar sesión                 | CU-03       | Fig. 7                | `LoginController::login`, `IntentoLogin`                                       | P-15, P-27, P-36, P-37                 |
 | RF-04 Cerrar sesión                  | CU-04       | Fig. 2                | `LoginController::logout`                                                      | P-13                                     |
-| RF-05 Recuperar contraseña           | CU-05       | Fig. 3                | `LoginController::olvide` y `reestablecer`, `Usuario::crearTokenRecuperacion`  | P-24, P-25, P-26                         |
-| RF-06 Crear tutelado                 | CU-06       | Fig. 2, 5             | `TutorController::crear_tutelado`, `Usuario::generarAlias`                     | P-08 (rechazo), P-34, P-40            |
+| RF-05 Recuperar contraseña           | CU-05       | Fig. 3                | `LoginController::olvide` y `reestablecer`, `Tutor::crearTokenRecuperacion`  | P-24, P-25, P-26                         |
+| RF-06 Crear tutelado                 | CU-06       | Fig. 2, 5             | `TutorController::crear_tutelado`, `Tutelado::generarAlias`                     | P-08 (rechazo), P-34, P-40            |
 | RF-07 Restablecer clave del tutelado | CU-07       | Fig. 1                | `TutorController::reset_password`                                              | P-38                                     |
-| RF-08 Vincular y desvincular         | CU-08       | Fig. 1, 5             | `TutorController::vincular` y `desvincular`, `Vinculo`                         | P-08 (rechazo), P-01 a P-06 (efecto del vínculo), P-39 |
+| RF-08 Invitar, vincular y desvincular | CU-08     | Fig. 1, 5, 14         | `TutorController::vincular`, `desvincular`, `proponer_responsable`, `responder_invitacion`, `cancelar_invitacion`, `eliminar_tutelado`; `Vinculo`, `Invitacion` | P-08 (rechazo), P-01 a P-06 (efecto del vínculo), P-39 (anterior a las invitaciones); sin P para las invitaciones |
 | RF-09 Asignar tarea con partes       | CU-09       | Fig. 2, 4, 5          | `TareaController::crear`, `views/tutor/nueva-tarea.php`, `nueva-tarea.js`      | P-14, P-17, P-34                         |
 | RF-10 Editar tarea y partes          | CU-10       | Fig. 4                | `TareaController::actualizar`                        | P-03, P-14, P-19                         |
 | RF-11 Duplicar tarea                 | CU-10       | Fig. 5                | `TareaController::duplicar`                                                    | P-04, P-20 (modal), P-41              |
 | RF-12 Eliminar tarea                 | CU-10       | Fig. 5                | `TareaController::eliminar`                                                    | P-17 (baja con sus partes y su historial) |
 | RF-13 Listar y filtrar tareas        | CU-13       | Fig. 11               | `TareaController::index`, `Tarea::vencida`, `tutor.js`                         | P-06, P-10, P-18, P-42 |
-| RF-14 Marcar parte como hecha | CU-12 | Fig. 4, 8 | `ParteController::marcar_hecha`, `alumno.js` | P-09, P-34, P-45, P-47 |
-| RF-15 Revisar parte | CU-11 | Fig. 4, 9 | `ParteController::revisar`, `Parte::transicionar` | P-01, P-02, P-08, P-34, P-45, P-47 |
+| RF-14 Marcar parte como hecha | CU-12 | Fig. 4, 8 | `ParteController::marcar_hecha`, `marcar_todas_hechas`, `alumno.js` | P-09, P-34, P-45, P-47 (`marcar_todas_hechas`, sin P) |
+| RF-15 Revisar parte | CU-11 | Fig. 4, 9 | `ParteController::revisar`, `completar_tarea`, `Parte::transicionar` | P-01, P-02, P-08, P-34, P-45, P-47 (anteriores a aprobar desde pendiente; `completar_tarea`, sin P) |
 | RF-16 Historial de la tarea | CU-14 | Fig. 5, 8, 9 | `TareaController::historial`, `Historial::registrar`, `comun.js` | P-05, P-20, P-45, P-47 |
 | RF-17 Perfil y contraseña            | CU-15       | Fig. 1                | `PerfilController::perfil` y `cambiar_password`                                | P-43                                     |
 | RF-18 Menú lateral móvil             | -           | -                     | `src/js/app.js`                                                                | P-21                                     |
+| RF-19 Marcar todo como hecho         | CU-12       | Fig. 8                | `ParteController::marcar_todas_hechas`, `alumno.js`                            | Sin P                                    |
+| RF-20 Completar la tarea             | CU-11       | Fig. 9                | `ParteController::completar_tarea`, `tutor.js`                                 | Sin P                                    |
 
 ## 11.2 Requisitos no funcionales
 
 | Requisito                        | Diseño          | Código                                                                  | Prueba                          |
 | -------------------------------- | --------------- | ----------------------------------------------------------------------- | ------------------------------- |
-| RNF-01 Contraseñas con hash      | Fig. 5          | `Usuario::hashPassword`                                                 | P-25, P-26, P-32                |
+| RNF-01 Contraseñas con hash      | Fig. 5          | `ConPassword::hashPassword`                                             | P-25, P-26, P-32                |
 | RNF-02 Acceso por rol y vínculo  | Fig. 11         | `isAuth`, `isTutor`, `isTutelado`, `Vinculo::existe`                    | P-01 a P-06, P-08 a P-13        |
 | RNF-03 Entradas y consultas      | Fig. 11         | `verificarCsrf`, `escape_string`, `columnaSegura`                       | P-07, P-14 a P-20, P-22         |
 | RNF-04 Navegador y sesión | Fig. 11, 13 | `enviarCabecerasSeguridad`, `cspNonce`, `includes/app.php` | P-13, P-29, P-30, P-31, P-44, P-46 |
@@ -1673,11 +1888,14 @@ La columna «Prueba» remite a la sección 13. «Sin P» significa que ninguna p
 | 11     | Arquitectura por capas                                  | 4.7     |
 | 12     | Diagrama de despliegue con Docker                       | 4.8     |
 | 13     | Puertos y comunicaciones                                | 4.9     |
-| 14     | Pantallas (capturas)                                    | 4.10    |
+| 14     | Secuencia: invitación a un tutor y su respuesta         | 4.5     |
+| 15     | Pantallas (capturas)                                    | 4.10    |
 
 ---
 
 # 13. Pruebas de ClaudeTask (Paso 8)
+
+> **Nota de la versión 1.3.** Todas las pruebas de esta sección se ejecutaron antes del Paso 12 (`08a9909`), con la tabla `usuarios` y sin invitaciones; los nombres de tablas, filas y métodos que aparecen aquí son los de entonces y no se cambiaron. No se repitió ninguna con el código nuevo (7.1).
 
 El plan hacía referencia a una lista «P-01 a P-16» que no existía en ningún documento. Esta es la lista propia, armada a partir de la matriz de roles y de las pruebas realizadas. Los CP-01 a CP-24 que tenía la sección 7.1 pertenecían a UpTask (proyectos) y se retiraron; la sección 11 relaciona cada requisito con estas pruebas.
 
@@ -1782,6 +2000,7 @@ Fecha de ejecución: 2026-11-04 (las marcas de tiempo del historial de la prueba
 
 Observaciones de P-45, que no son fallos:
 
+- Cambio posterior (Paso 12, leído en `Parte::transicionar`, no probado): «aprobar» ahora también vale desde `pendiente`, así que el rechazo de aprobar una parte pendiente de esta prueba ya no ocurre; solo se rechaza aprobar lo ya aprobado («Esta parte ya está aprobada.»).
 - Aprobar guarda el comentario si se envía (se vio «Bien hecho» con `devuelta` 0). Reabrir deja `devuelta` 1 con el comentario vacío. `revisada_por` no se borra cuando la tutelada vuelve a marcar hecha (seguía en 1); la API no lo devuelve (leído en `TareaController::aArreglo`).
 - El cierre de la tarea no deja fila en el historial: es un cálculo (`Tarea::progreso`) que se ve en la respuesta de `revisar` y en `/api/tareas`. Las acciones rechazadas con 400 tampoco dejan filas.
 - Ids de la prueba: tarea 16, partes 33 y 34, historial 26 a 34. El `AUTO_INCREMENT` ya avanzó y no afecta a los contadores.
@@ -1984,6 +2203,7 @@ Observaciones de P-59:
 
 ## Decisiones de diseño aceptadas
 
+- Aprobar una parte pendiente, sin que el alumno la marque, está permitido por diseño (comentario de `Parte::transicionar`; Paso 12).
 - Vincular por correo revela si el correo existe.
 - Logout solo vacía `$_SESSION`.
 - Restablecer la contraseña de un tutelado no limpia su bloqueo en `intentos_login`.
@@ -2043,3 +2263,9 @@ Abiertos:
 - [x] Publicar en DOM Cloud: desplegado y con la base cargada (Paso 11b), actualizado por `git pull` el 2026-11-05 (8.2) y con P-44, P-46, P-47, P-48, P-51, P-58 y P-59 ejecutadas; el recorrido completo en el navegador y el control del registro de errores de PHP se hicieron en el sitio de pruebas (P-52 y P-53), ya eliminado; respaldos manuales (LIM-10) y solo Ethereal (LIM-15), ambas aceptadas
 - [ ] Limpiar la base del publicado antes de la presentación o de abrir el sitio al público (LIM-18, aceptada con esa condición; la hace el autor, sin fecha fijada; debe dejar al menos un tutor con clave fuerte)
 - [x] Confirmar que lo documentado coincide con el sistema (2026-11-03, leyendo el código: rutas, accesos, parámetros de la API, tablas, puertos y sección 8; no se volvió a ejecutar el sistema)
+- [x] Documentación alineada con el código del zip (2026-12-07, versión 1.3, leyendo: modelos, controladores, rutas, esquemas SQL, scripts de `docker/`, JavaScript y vistas); el sistema no se ejecutó
+- [ ] Repetir las pruebas afectadas por el Paso 12 (7.1) y probar invitaciones, `hechas` y `completar`
+- [ ] Añadir `invitaciones` a `claudetask.sql` (LIM-23)
+- [ ] Reemplazar los valores de `.env.example` por marcadores y cambiar las claves si eran reales (LIM-24)
+- [ ] Borrar `models/Usuario.php` si no se necesita (LIM-25)
+- [ ] Migrar la base del publicado antes de desplegar el código nuevo (LIM-26, R8)

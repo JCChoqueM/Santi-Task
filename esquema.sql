@@ -37,7 +37,7 @@ CREATE TABLE `historial` (
   CONSTRAINT `historial_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `tareas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `historial_ibfk_2` FOREIGN KEY (`por_tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
   CONSTRAINT `historial_ibfk_3` FOREIGN KEY (`por_tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -102,7 +102,7 @@ CREATE TABLE `partes` (
   KEY `revisada_por` (`revisada_por`),
   CONSTRAINT `partes_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `tareas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `partes_ibfk_2` FOREIGN KEY (`revisada_por`) REFERENCES `tutores` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -126,7 +126,7 @@ CREATE TABLE `tareas` (
   KEY `creada_por` (`creada_por`),
   CONSTRAINT `tareas_ibfk_1` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
   CONSTRAINT `tareas_ibfk_2` FOREIGN KEY (`creada_por`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -147,7 +147,7 @@ CREATE TABLE `tutelados` (
   UNIQUE KEY `uq_tutelado_alias` (`alias`),
   KEY `fk_tutelado_creador` (`creado_por`),
   CONSTRAINT `fk_tutelado_creador` FOREIGN KEY (`creado_por`) REFERENCES `tutores` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -196,4 +196,4 @@ CREATE TABLE `vinculos` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-23  7:55:27
+-- Dump completed on 2026-12-07  9:57:14

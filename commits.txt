@@ -1,0 +1,54 @@
+08a9909 2026-11-23 cambios
+c958319 2026-11-05 Paso 11u: metodologia y roles vuelven a pendientes de confirmar por el autor
+5dc1fdb 2026-11-05 Paso 11t: metodologia y roles confirmados por el autor, Paso 11 en 5.1
+3a99b7f 2026-11-05 Paso 11s: hash 8d37318 en 5.2
+8d37318 2026-11-05 Paso 11s: P-58 y P-59 en el publicado, LIM-22 resuelta, LIM-16 en parte, LIM-10, LIM-18 y LIM-21 aceptadas, version 1.2
+c16d246 2026-11-05 Paso 11r: quitar POST /api/parte sin uso (A7)
+61dab42 2026-11-05 Paso 11q: quitar X-Powered-By desde PHP (A8)
+2410736 2026-11-05 Paso 11p: nosniff y Referrer-Policy desde PHP, Apache sin always (LIM-16)
+12f3881 2026-11-05 Paso 11o: charset utf8mb4 en la conexion, alias sin iconv, P-55 a P-57, LIM-22 y LIM-15 aceptada
+1d2ad7a 2026-11-05 Paso 11m y 11n: P-52, P-53 y P-54, LIM-19 resuelta en parte y LIM-21, hashes 232d168 y d741ac2 en 5.2
+d741ac2 2026-11-05 actualizado fecha
+232d168 2026-11-05 Paso 11l: P-51 (reabrir y rechazos con tarea ajena en el servidor), hash 1a295e8 en 5.2
+1a295e8 2026-11-05 Paso 11k: B1 (get eliminado, eliminar con int), B4 (sin pdo ni pdo_mysql), P-50, LIM-20 (npm audit aceptada), hash ec8357d en 5.2
+ec8357d 2026-11-04 Paso 11j: limpieza de codigo (glob, gulp, sharp y estilos de proyectos sin uso), P-49, hash 3aa234f en 5.2
+3aa234f 2026-11-04 Paso 11i: LIM-19 (zona horaria del servidor), hash dcbcdf0 en 5.2, no probado en el servidor en 9.2
+dcbcdf0 2026-11-04 Paso 11h: P-48 (rechazos y permisos en DOM Cloud), LIM-18 con Beto, hash a3909fe en 5.2
+a3909fe 2026-11-04 Paso 11g: LIM-18 (cuentas de prueba en el servidor), hash 19e805f en 5.2
+19e805f 2026-11-04 Paso 11f: P-47 (ciclo de una tarea en DOM Cloud), registro de errores de PHP sin control, hash 207dc2c en 5.2
+207dc2c 2026-11-04 Paso 11e: P-46 (sesion y paginas en DOM Cloud) registrada, R6, 5.2 y lista de verificacion actualizados
+4782b14 2026-11-04 Paso 11d: P-45 (ciclo de revision con exito), OE3 y OE4 cumplidos, 7.1, 9.1 y 11.1 actualizados
+d8852dd 2026-11-04 Paso 11c: P-44 (cabeceras y archivos publicos en DOM Cloud), LIM-16 y LIM-17, R6, 5.2 y 9.2 actualizados
+d428585 2026-11-04 Paso 11b: despliegue en DOM Cloud documentado (R6, R7, 5.5, LIM-10, LIM-14, LIM-15, receta en 8.2 y README 7.1)
+244d0f5 2026-11-04 Paso 11a: P-36 a P-43 registradas en docs_santitask.md (bloqueo, tutelados, vinculos, duplicar, filtros, perfil) y LIM-11 a LIM-13
+603686c 2026-11-03 Paso 11a: pruebas P-36 a P-44 registradas en docs_santitask.md, LIM-11 a LIM-14 y trazabilidad al dia
+272405a 2026-11-03 Paso 10d: version 1.1 de la documentacion, 8.1 y 8.4 corregidos y verificacion contra el codigo
+eb67270 2026-11-03 Paso 10c (3/3): seccion 5, portada y riesgos de publicacion en DOM Cloud en docs_santitask.md
+56c8534 2026-11-03 Paso 10c (2/3): secciones 9 y 10 de docs_santitask.md alineadas con ClaudeTask (OE1..OE6 con P, registro de correcciones)
+5b54f42 2026-11-03 Paso 10c (1/3): portada, indice y secciones 1, 2 y 6 de docs_santitask.md alineadas con ClaudeTask
+73e90ac 2026-11-03 Paso 10b: navegadores usados (Brave y Firefox) en 7.2
+1fe904c 2026-11-03 Paso 10b: secciones 7, 11 y 12 de docs_santitask.md alineadas con ClaudeTask (P-01 a P-35, ERR con su cierre, trazabilidad)
+6f9a8b9 2026-11-03 Paso 10a: secciones 3 y 4 de docs_santitask.md alineadas con ClaudeTask (roles, partes, vinculos, API)
+6a96305 2026-11-03 Paso 9f: /confirmar rechaza tokens de recuperacion, autor del proyecto, P-35 en docs_santitask.md
+563e2ff 2026-11-03 Paso 9: P-34 instalacion desde cero y cierre de Sopilote22 en docs_santitask.md
+941e8d1 2026-11-03 Quitar texto accidental Sopilote22 del tagline
+5b581aa 2026-11-03 Paso 9: README con instalacion y manuales de tutor y tutelado; docs seccion 8 actualizada
+6aa6283 2026-11-03 Paso 9: resultados P-26 a P-33 y estado de los pendientes en docs_santitask.md
+f7414b2 2026-11-03 Paso 9e: respaldo y restauracion, manifest de Vite no publico, .gitignore con respaldos y .env.*
+7bfa426 2026-11-03 Paso 9d: entorno unico (esDesarrollo), CSP por entorno desde PHP con nonce, cookie de sesion HttpOnly/SameSite, sin listado de directorios, sin sourcemaps
+2f334a3 2026-11-03 Paso 9c: usuario de base propio (solo datos), claves de MySQL en .env, init solo con claudetask.sql, MySQL en 127.0.0.1
+c1a2919 2026-11-03 Paso 9b: token de recuperar caduca en 1 hora (token_expira); el de confirmar no caduca y no sirve para reestablecer
+c978a1f 2026-11-03 Paso 9a: display_errors segun entorno, correo al usuario y escapado, fallo de envio controlado, errores de MySQL al log
+97a16f7 2026-11-03 Paso 8: P-23 a P-25 (correo, confirmar y recuperar) y pendientes del Paso 9
+a3f03d4 2026-11-03 Paso 8: lista de pruebas P-01 a P-24 en docs_santitask.md
+1da09e5 2026-11-03 Endurecer cuenta: entradas solo texto, crear sin sincronizar($_POST), correo y largos validados, escapar crear.php, token aleatorio
+c3401ed 2026-11-03 Endurecer TareaController: entradas solo texto, limites de largo, fecha valida, 403 JSON sin sesion
+7e375cf 2026-11-03 Paso 7b: modo oscuro (tarjetas, modales, formularios, toast, color-scheme)
+f03a7b1 2026-11-03 Paso 7a: interfaz en modo claro (tarjetas, partes, modales, toast, iconos, fuentes) y cierre correcto del panel
+98a7151 2026-11-03 Parche: reestablecer sin asignación masiva
+d01b229 2026-11-03 Paso 6: tutelados, vinculos y endurecimiento de entradas
+b2bd296 2026-11-03 Paso 5: flujo de estados, historial y vista del alumno
+d9850e0 2026-11-03 Paso 4: tareas y partes, API, vinculos, panel del tutor
+044f268 2026-11-03 Paso 3: roles, login por correo o alias, bloqueo de intentos
+c1b2931 2026-11-03 Paso 2: consultas seguras, NULL real, 404, sesión única, CSRF
+19d6614 2026-11-03 Paso 1: base renombrada
