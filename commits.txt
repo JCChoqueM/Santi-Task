@@ -1,3 +1,5 @@
+64dc770 2026-12-07 cambios
+2e8895e 2026-12-07 previo cambios
 08a9909 2026-11-23 cambios
 c958319 2026-11-05 Paso 11u: metodologia y roles vuelven a pendientes de confirmar por el autor
 5dc1fdb 2026-11-05 Paso 11t: metodologia y roles confirmados por el autor, Paso 11 en 5.1
