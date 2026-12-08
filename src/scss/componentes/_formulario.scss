@@ -24,3 +24,33 @@
     }
   }
 }
+
+// Selector de nivel al crear la cuenta (auth/crear.php)
+.formulario .campo.niveles {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  border: none;
+  padding: 0;
+
+  legend { font-weight: 700; margin-bottom: 1rem; padding: 0; }
+
+  .nivel-opcion {
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    border: 0.1rem solid color.adjust(v.$gris, $lightness: 30%);
+    border-radius: 1rem;
+    cursor: pointer;
+
+    input { flex: none; margin-top: 0.4rem; }
+    strong, small { display: block; }
+    small { font-size: 1.3rem; }
+    &.deshabilitada { opacity: 0.55; cursor: not-allowed; }
+  }
+
+  .nota-nivel { font-size: 1.3rem; }
+}

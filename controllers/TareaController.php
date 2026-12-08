@@ -24,7 +24,8 @@ class TareaController
     /** Sin sesión, la API responde JSON 403 (no redirige). */
     private static function sesion(): void
     {
-        if (!isset($_SESSION['login'])) {
+        // Solo los roles de tutoría: el nivel personal tiene su propia API (/api/personal/...)
+        if (!isset($_SESSION['login']) || !in_array($_SESSION['rol'] ?? '', ['tutor', 'tutelado'], true)) {
             responderJson(['tipo' => 'error', 'mensaje' => 'Acceso denegado.'], 403);
         }
     }

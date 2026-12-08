@@ -63,9 +63,10 @@ docker exec -it claudetask_php npm run dev
 ## 2. Primer uso
 
 1. En la pantalla de acceso pulsa **«Aun no tienes una cuenta? Obtener una»**.
-2. Escribe nombre, email, contraseña (6 a 72 caracteres) y repítela. Las cuentas que se registran son de **tutor**.
-3. Abre el enlace del correo que recibes: verás «Cuenta confirmada correctamente».
-4. Inicia sesión con tu correo y tu contraseña. Entras al panel de tareas.
+2. Elige tu **nivel** (no se puede cambiar después): **Tutoría** (asignas tareas a tutelados y las revisas) o **Personal** (organizas tus propias tareas, sin revisión). **Docencia** aparece como «Próximamente».
+3. Escribe nombre, email, contraseña (6 a 72 caracteres) y repítela.
+4. Abre el enlace del correo que recibes: verás «Cuenta confirmada correctamente».
+5. Inicia sesión con tu correo y tu contraseña. Con nivel Tutoría entras al panel de tareas; con nivel Personal, a tus tareas personales.
 
 Los tutelados no se registran solos: los crea un tutor (sección siguiente).
 
@@ -114,6 +115,16 @@ Inicia sesión escribiendo tu **alias** (por ejemplo `Lucia47`) y la contraseña
 - En **Perfil** puedes cambiar tu nombre (el alias no se cambia) y, en **Cambiar Password**, tu contraseña.
 - Si olvidas tu contraseña, pídele a tu tutor que use **Restablecer contraseña**. Los tutelados no tienen recuperación por correo.
 
+### 4.1 Manual del nivel Personal
+
+El menú tiene **Mis tareas**, **Nueva tarea** y **Perfil**. Es como un tutelado, pero sin tutor: nadie revisa ni aprueba nada.
+
+- **Nueva tarea:** escribe el título (obligatorio), la descripción y la fecha límite (ambas opcionales) y añade las partes con **+ Añadir parte** (hasta 50).
+- **Mis tareas:** filtra por *Pendientes*, *Completadas* o *Todas*. Cada parte tiene el botón **Completar**; una completada se puede **Desmarcar**. **Completar todo** marca de una vez las partes pendientes.
+- Una tarea sin fecha límite nunca aparece como *Vencida*.
+- **Eliminar** borra la tarea con sus partes (pide confirmación).
+- Tus tareas son solo tuyas: ninguna otra cuenta puede verlas.
+
 ## 5. Contraseña olvidada y bloqueo
 
 - **Tutor:** en la pantalla de acceso, **Olvidaste tu password**, escribe tu correo y abre el enlace que llega. El enlace **caduca a la hora**; si caduca, pide uno nuevo.
@@ -124,6 +135,7 @@ Inicia sesión escribiendo tu **alias** (por ejemplo `Lucia47`) y la contraseña
 | Tarea | Cómo |
 | --- | --- |
 | Migrar una base antigua (tabla `usuarios`) | `bash docker/migrar-separar-usuarios.sh`: hace respaldo, crea `tutores` y `tutelados` conservando los ids y deja la antigua como `usuarios_old` (bórrala cuando compruebes que todo va bien). Ejecútalo **antes** de arrancar con el código nuevo. Una instalación nueva no lo necesita |
+| Actualizar una base que ya existía a los **niveles** (columna `tutores.nivel` y tablas `personal_*`) | `bash docker/migrar-niveles.sh`: hace respaldo, agrega todo y deja las cuentas existentes como *Tutoría*. Se puede repetir. Ejecútalo **antes** de arrancar con el código nuevo; una instalación nueva ya lo trae en `claudetask.sql` |
 | Actualizar una base que ya existía (tabla `invitaciones`) | `docker exec -i -e MYSQL_PWD="<clave root>" claudetask_mysql mysql -uroot claudetask < docker/migrar-invitaciones.sql` (se puede repetir sin problema). Una instalación nueva ya la trae en `esquema.sql` |
 | Respaldo | `bash docker/respaldo.sh` guarda `respaldos/claudetask-<fecha>.sql` (permisos 600). Lleva datos personales y hashes de contraseñas: guárdalo fuera del equipo. No incluye los usuarios de MySQL |
 | Restaurar | `bash docker/restaurar.sh respaldos/claudetask-<fecha>.sql` (pide escribir `si`; **reemplaza** los datos actuales) |
@@ -171,3 +183,5 @@ docker/              Apache, respaldos, init       claudetask.sql esquema de la 
 ```
 
 Tablas principales: `tutores` (correo, contraseña, confirmación y recuperación por correo), `tutelados` (alias, curso, contraseña; los crea un tutor; `creado_por` es su responsable), `vinculos` (quién tutela a quién) e `invitaciones` (vínculos y cambios de responsable que el otro tutor aún debe aceptar; no dan permisos hasta aceptarse). `tareas.tutelado_id` apunta a `tutelados`; `tareas.creada_por` y `partes.revisada_por`, a `tutores`. En `historial`, quien hizo la acción va en `por_tutor_id` o `por_tutelado_id` (una de las dos). Como los ids de ambas tablas son independientes, **el id de la sesión siempre debe ir acompañado de su rol** (`$_SESSION['rol']`).
+
+**Niveles.** `tutores.nivel` (`tutoria` o `personal`, elegido al crear la cuenta) decide el rol de la sesión: `tutoria` → `tutor`, `personal` → `personal`; los tutelados tienen el rol `tutelado`. Cada nivel usa sus propias tablas y rutas, sin mezclarse: tutoría (`tareas`, `partes`, `historial`, `vinculos`, `invitaciones`; rutas `/dashboard`, `/api/tarea…`) y personal (`personal_tareas` con `persona_id` = la cuenta dueña, y `personal_partes` con estado `pendiente` o `completada`; rutas `/personal` y `/api/personal/…`). Docencia está prevista pero aún no existe.

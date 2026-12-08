@@ -1,7 +1,9 @@
 <?php
-$esTutor = ($_SESSION['rol'] ?? '') === 'tutor';
+$rol = $_SESSION['rol'] ?? '';
+$esTutorSidebar = $rol === 'tutor';
+$esPersonal = $rol === 'personal';
 // Invitaciones sin responder: se avisan junto a «Tutelados»
-$invPendientes = $esTutor ? \Model\Invitacion::contarRecibidas((int) $_SESSION['id']) : 0;
+$invPendientes = $esTutorSidebar ? \Model\Invitacion::contarRecibidas((int) $_SESSION['id']) : 0;
 ?>
 <aside class="sidebar">
     <div class="contenedor-sidebar">
@@ -13,10 +15,13 @@ $invPendientes = $esTutor ? \Model\Invitacion::contarRecibidas((int) $_SESSION['
         </div>
     </div>
     <nav class="sidebar-nav">
-        <?php if ($esTutor): ?>
+        <?php if ($esTutorSidebar): ?>
             <a class="<?= ($titulo === 'Tareas') ? 'activo' : '' ?>" href="/dashboard">Tareas</a>
             <a class="<?= ($titulo === 'Nueva tarea') ? 'activo' : '' ?>" href="/crear-tarea">Nueva tarea</a>
             <a class="<?= ($titulo === 'Tutelados') ? 'activo' : '' ?>" href="/tutelados">Tutelados<?php if ($invPendientes): ?> <span class="insignia-num" title="Invitaciones pendientes"><?= $invPendientes ?></span><?php endif; ?></a>
+        <?php elseif ($esPersonal): ?>
+            <a class="<?= ($titulo === 'Mis tareas') ? 'activo' : '' ?>" href="/personal">Mis tareas</a>
+            <a class="<?= ($titulo === 'Nueva tarea') ? 'activo' : '' ?>" href="/personal/nueva">Nueva tarea</a>
         <?php else: ?>
             <a class="<?= ($titulo === 'Mis tareas') ? 'activo' : '' ?>" href="/mis-tareas">Mis tareas</a>
         <?php endif; ?>

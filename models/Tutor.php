@@ -8,8 +8,11 @@ class Tutor extends ActiveRecord
 
     protected static $tabla = 'tutores';
     protected static $columnasDB = [
-        'id', 'nombre', 'email', 'password', 'token', 'token_expira', 'confirmado'
+        'id', 'nombre', 'email', 'password', 'token', 'token_expira', 'confirmado', 'nivel'
     ];
+
+    // Niveles que se pueden elegir hoy. 'docencia' llegará más adelante (el selector la muestra como «Próximamente»)
+    public const NIVELES = ['tutoria', 'personal'];
 
     public $id = null;
     public $nombre = '';
@@ -18,6 +21,8 @@ class Tutor extends ActiveRecord
     // Hora Unix en que caduca el token de recuperar contraseña; NULL en el de confirmar cuenta (no caduca)
     public $token_expira = null;
     public $confirmado = 0;
+    // Nivel de la cuenta, elegido al crearla; no cambia después
+    public $nivel = 'tutoria';
 
     public function __construct($args = [])
     {
@@ -26,6 +31,7 @@ class Tutor extends ActiveRecord
         $this->email = $args['email'] ?? null;
         $this->token = $args['token'] ?? '';
         $this->confirmado = $args['confirmado'] ?? 0;
+        $this->nivel = $args['nivel'] ?? 'tutoria';
         $this->cargarPasswords($args);
     }
 
@@ -55,6 +61,12 @@ class Tutor extends ActiveRecord
             self::$alertas['error'][] = 'El Email es Obligatorio';
         } elseif (!filter_var($this->email, FILTER_VALIDATE_EMAIL) || mb_strlen($this->email) > 255) {
             self::$alertas['error'][] = 'Email no valido';
+        }
+
+        if ($this->nivel === 'docencia') {
+            self::$alertas['error'][] = 'El nivel Docencia estará disponible próximamente';
+        } elseif (!in_array($this->nivel, self::NIVELES, true)) {
+            self::$alertas['error'][] = 'Elige un nivel: Tutoría o Personal';
         }
 
         if (!$this->password) {

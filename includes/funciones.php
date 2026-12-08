@@ -36,6 +36,7 @@ function exigirRol(string $rol, bool $api = false): void
 }
 function isTutor(bool $api = false): void    { exigirRol('tutor', $api); }
 function isTutelado(bool $api = false): void { exigirRol('tutelado', $api); }
+function isPersonal(bool $api = false): void { exigirRol('personal', $api); }
 
 function responderJson(array $datos, int $codigo = 200): void
 {

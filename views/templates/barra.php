@@ -9,6 +9,6 @@
 
 <div class="barra">
     <p>Hola: <span><?= s($_SESSION['nombre'] ?? '') ?></span>
-        <small class="rol"><?= ($_SESSION['rol'] ?? '') === 'tutor' ? 'Tutor' : 'Alumno' ?></small></p>
+        <small class="rol"><?= ['tutor' => 'Tutor', 'personal' => 'Personal'][$_SESSION['rol'] ?? ''] ?? 'Alumno' ?></small></p>
     <a href="/logout" class="cerrar-sesion">Cerrar Sesión</a>
 </div>

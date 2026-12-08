@@ -65,9 +65,12 @@ class LoginController
                         // OJO: el id ya no es único entre tutores y tutelados; siempre va junto con el rol
                         $_SESSION['id'] = $encontrado->id;
                         $_SESSION['nombre'] = $encontrado->nombre;
-                        $_SESSION['rol'] = $esTutor ? 'tutor' : 'tutelado';
+                        // El nivel de la cuenta decide el rol: 'tutoria' -> tutor, 'personal' -> personal
+                        // (cada rol usa sus propias tablas y rutas). Sin '@' es un tutelado.
+                        $esPersonal = $esTutor && ($encontrado->nivel ?? 'tutoria') === 'personal';
+                        $_SESSION['rol'] = $esPersonal ? 'personal' : ($esTutor ? 'tutor' : 'tutelado');
                         $_SESSION['login'] = true;
-                        header('Location: ' . ($esTutor ? '/dashboard' : '/mis-tareas'));
+                        header('Location: ' . ($esPersonal ? '/personal' : ($esTutor ? '/dashboard' : '/mis-tareas')));
                         exit;
                     }
                     $intento->fallar();
@@ -99,11 +102,14 @@ class LoginController
 
         $alertas = [];
         $usuario = new Tutor;
+        $usuario->nivel = '';   // sin nivel preseleccionado: la persona elige
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
-            // Solo estas cuatro entradas, y solo como texto (nada de sincronizar($_POST))
+            // Solo estas entradas, y solo como texto (nada de sincronizar($_POST))
             $usuario->nombre = trim(self::texto('nombre'));
+            // Sin valor por defecto: la persona debe elegir; se valida en validarNuevaCuenta()
+            $usuario->nivel = trim(self::texto('nivel'));
             $usuario->email = trim(self::texto('email'));
             $usuario->password = self::texto('password');
             $usuario->password2 = self::texto('password2');

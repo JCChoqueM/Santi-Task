@@ -83,6 +83,7 @@ export function insignia(estado, rol) {
   const textos = {
     tutor:    { pendiente: 'Pendiente', hecha: 'Por revisar', aprobada: 'Aprobada' },
     tutelado: { pendiente: 'Por hacer', hecha: 'Esperando al tutor', aprobada: 'Aprobada' },
+    personal: { pendiente: 'Pendiente', completada: 'Completada' },
   };
   return `<span class="est est-${estado}">${textos[rol][estado]}</span>`;
 }

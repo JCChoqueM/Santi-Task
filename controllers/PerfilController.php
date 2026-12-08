@@ -15,10 +15,10 @@ class PerfilController
         return is_string($v) ? $v : '';
     }
 
-    /** Carga la cuenta de la sesión: el rol decide la tabla (tutores o tutelados). */
+    /** Carga la cuenta de la sesión: el rol decide la tabla (tutor y personal: tutores; tutelado: tutelados). */
     private static function cuentaActual(): Tutor|Tutelado
     {
-        $cuenta = $_SESSION['rol'] === 'tutor'
+        $cuenta = in_array($_SESSION['rol'], ['tutor', 'personal'], true)
             ? Tutor::find((int) $_SESSION['id'])
             : Tutelado::find((int) $_SESSION['id']);
         if (!$cuenta) {

@@ -9,6 +9,7 @@ use Controllers\AlumnoController;
 use Controllers\PerfilController;
 use Controllers\TareaController;
 use Controllers\ParteController;
+use Controllers\PersonalController;
 use MVC\Router;
 
 $router = new Router();
@@ -42,7 +43,11 @@ $router->get('/tutelados', [TutorController::class, 'tutelados']);
 // Zona del tutelado
 $router->get('/mis-tareas', [AlumnoController::class, 'index']);
 
-// Perfil (ambos roles)
+// Zona personal (nivel Personal)
+$router->get('/personal', [PersonalController::class, 'index']);
+$router->get('/personal/nueva', [PersonalController::class, 'nueva']);
+
+// Perfil (todos los roles)
 $router->get('/perfil', [PerfilController::class, 'perfil']);
 $router->post('/perfil', [PerfilController::class, 'perfil']);
 $router->get('/cambiar-password', [PerfilController::class, 'cambiar_password']);
@@ -55,6 +60,13 @@ $router->post('/api/tarea/actualizar', [TareaController::class, 'actualizar']);
 $router->post('/api/tarea/eliminar', [TareaController::class, 'eliminar']);
 $router->post('/api/tarea/duplicar', [TareaController::class, 'duplicar']);
 $router->get('/api/historial', [TareaController::class, 'historial']);
+
+// API del nivel Personal
+$router->get('/api/personal/tareas', [PersonalController::class, 'tareas']);
+$router->post('/api/personal/tarea', [PersonalController::class, 'crear']);
+$router->post('/api/personal/tarea/eliminar', [PersonalController::class, 'eliminar']);
+$router->post('/api/personal/tarea/completar', [PersonalController::class, 'completar_tarea']);
+$router->post('/api/personal/parte', [PersonalController::class, 'marcar_parte']);
 
 // API de partes
 $router->post('/api/parte/hecha', [ParteController::class, 'marcar_hecha']);

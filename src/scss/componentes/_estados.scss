@@ -13,6 +13,8 @@
   &.est-pendiente { background: v.$grisClaro; color: v.$grisOscuro; }
   &.est-hecha     { background: color.adjust(v.$naranja, $lightness: 35%); color: color.adjust(v.$naranja, $lightness: -25%); }
   &.est-aprobada  { background: color.adjust(v.$verde, $lightness: 60%); color: v.$verde; }
+  // Nivel Personal: completada equivale a aprobada (no hay revisor)
+  &.est-completada { background: color.adjust(v.$verde, $lightness: 60%); color: v.$verde; }
 }
 
 .badge-done { color: v.$verde; font-weight: 700; white-space: nowrap; }
@@ -32,6 +34,7 @@
     background: v.$grisClaro;
     &.s-hecha    { background: v.$naranja; }
     &.s-aprobada { background: v.$verde; }
+    &.s-completada { background: v.$verde; }
   }
 }
 

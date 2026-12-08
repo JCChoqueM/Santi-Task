@@ -106,6 +106,41 @@ CREATE TABLE `partes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `personal_tareas`
+--
+
+DROP TABLE IF EXISTS `personal_partes`;
+DROP TABLE IF EXISTS `personal_tareas`;
+CREATE TABLE `personal_tareas` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `persona_id` int unsigned NOT NULL COMMENT 'cuenta (tutores.id) dueña de la tarea',
+  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descripcion` text COLLATE utf8mb4_unicode_ci,
+  `fecha_limite` date DEFAULT NULL COMMENT 'opcional',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_personal_url` (`url`),
+  KEY `idx_persona` (`persona_id`),
+  CONSTRAINT `personal_tareas_ibfk_1` FOREIGN KEY (`persona_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Table structure for table `personal_partes`
+--
+
+CREATE TABLE `personal_partes` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `tarea_id` int unsigned NOT NULL,
+  `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `orden` int NOT NULL DEFAULT '0',
+  `estado` enum('pendiente','completada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
+  `completada_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_personal_tarea` (`tarea_id`),
+  CONSTRAINT `personal_partes_ibfk_1` FOREIGN KEY (`tarea_id`) REFERENCES `personal_tareas` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `tareas`
 --
 
@@ -165,6 +200,7 @@ CREATE TABLE `tutores` (
   `token` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `token_expira` int unsigned DEFAULT NULL,
   `confirmado` tinyint(1) NOT NULL DEFAULT '0',
+  `nivel` enum('tutoria','personal') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'tutoria',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_tutor_email` (`email`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
