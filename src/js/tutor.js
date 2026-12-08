@@ -51,6 +51,17 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
     }
   }
 
+  function etiquetaTutelado(tu) {
+    if (!tu) return '';
+    const extra = [tu.alias ? `(${esc(tu.alias)})` : '', tu.curso ? esc(tu.curso) : '']
+      .filter(Boolean)
+      .join(' · ');
+    return `<span class="tutelado-tag" title="Pertenece a ${esc(tu.nombre)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span><strong>${esc(tu.nombre)}</strong>${extra ? ` <small>${extra}</small>` : ''}</span>
+    </span>`;
+  }
+
   function pintar() {
     pintarContadores();
     const visibles = tareas.filter(FILTROS[estado]);   // el servidor ya las envía de la más nueva a la más antigua
@@ -66,10 +77,11 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
         : `<span class="prog">${pr.ok} de ${pr.total} partes</span>`;
       const rev = porRev ? `<span class="est est-hecha">${porRev} por revisar</span>` : '';
       const venc = t.vencida ? '<span class="venc">Vencida</span>' : '';
+      const dueno = etiquetaTutelado(t.tutelado);
       return `<details class="tarea-card${t.vencida ? ' vencida' : ''}" data-url="${esc(t.url)}"${abiertas.has(t.url) ? ' open' : ''}>
         <summary class="cab">
           <div class="cab-titulo"><h4>${esc(t.titulo)}</h4>
-          <p class="meta">${t.fecha_limite ? 'Para el ' + fmtFecha(t.fecha_limite) : 'Sin fecha'} ${venc}</p></div>
+          <p class="meta">${dueno}<span>${t.fecha_limite ? 'Para el ' + fmtFecha(t.fecha_limite) : 'Sin fecha'}</span> ${venc}</p></div>
           <div class="cab-estado">${rev}${estadoTxt}</div>
         </summary>
         <div class="cuerpo">

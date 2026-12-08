@@ -1,5 +1,6 @@
 @use 'base/variables' as v;
 @use 'base/mixins' as m;
+@use 'sass:color';
 
 .contenedor-md {
   max-width: 80rem;
@@ -61,7 +62,35 @@
     justify-content: space-between;
     gap: 1rem;
     h4 { margin: 0; }
-    .meta { margin: 0.4rem 0 0; color: v.$gris; font-size: 1.3rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem 1rem;
+      margin: 0.5rem 0 0;
+      color: v.$gris;
+      font-size: 1.3rem;
+    }
+  }
+
+  .tutelado-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.2rem 0.9rem;
+    border-radius: 99px;
+    background: color.change(v.$indigo, $alpha: 0.1);
+    color: v.$indigo;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    max-width: 100%;
+    svg {
+      width: 1.35rem;
+      height: 1.35rem;
+      flex: none;
+    }
+    strong { font-weight: 700; }
+    small { font-size: 1.15rem; opacity: 0.85; }
   }
 
   // Tarea desplegable (panel del tutor)

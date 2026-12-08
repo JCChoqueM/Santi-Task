@@ -4,6 +4,7 @@ namespace Controllers;
 
 use Model\Tarea;
 use Model\Parte;
+use Model\Tutelado;
 use Model\Vinculo;
 use Model\Historial;
 
@@ -89,10 +90,10 @@ class TareaController
     }
 
     /** Convierte una tarea en el arreglo que consume el JavaScript. */
-    private static function aArreglo(Tarea $t): array
+    private static function aArreglo(Tarea $t, ?Tutelado $tutelado = null): array
     {
         $partes = $t->partes();
-        return [
+        $datos = [
             'url' => $t->url,
             'titulo' => $t->titulo,
             'descripcion' => $t->descripcion,
@@ -108,6 +109,15 @@ class TareaController
                 'devuelta' => (bool) $p->devuelta,
             ], $partes),
         ];
+        if ($tutelado !== null) {
+            $datos['tutelado'] = [
+                'id' => (int) $tutelado->id,
+                'nombre' => $tutelado->nombre,
+                'alias' => $tutelado->alias,
+                'curso' => $tutelado->curso,
+            ];
+        }
+        return $datos;
     }
 
     // GET /api/tareas  (tutor y tutelado)
@@ -116,10 +126,12 @@ class TareaController
         self::sesion();
         $yo = (int) $_SESSION['id'];
         $filtro = (int) self::texto('tutelado', $_GET);
+        $tuteladosPorId = [];
 
         if ($_SESSION['rol'] === 'tutor') {
             $tareas = [];
             foreach (Vinculo::tuteladosDe($yo) as $alumno) {
+                $tuteladosPorId[(int) $alumno->id] = $alumno;
                 if ($filtro && $filtro !== (int) $alumno->id) {
                     continue;
                 }
@@ -134,7 +146,7 @@ class TareaController
 
         $salida = [];
         foreach ($tareas as $t) {
-            $item = self::aArreglo($t);
+            $item = self::aArreglo($t, $tuteladosPorId[(int) $t->tutelado_id] ?? null);
             if (!empty($_GET['porRevisar'])) {
                 $hay = array_filter($item['partes'], fn($p) => $p['estado'] === 'hecha');
                 if (!$hay) continue;

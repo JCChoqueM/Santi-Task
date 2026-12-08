@@ -173,6 +173,10 @@
     .desc,
     .comentario,
     .meta { color: $suave; }
+    .tutelado-tag {
+      background: rgba(129, 140, 248, 0.22);
+      color: #c7d2fe;
+    }
   }
 
   .parte { border-bottom-color: $linea; }
