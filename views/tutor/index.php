@@ -1,61 +1,85 @@
 <?php include_once __DIR__ . '/../templates/header-panel.php' ?>
 
 <div class="contenedor-md">
-    <div class="filtros-tutor">
-        <div class="campo">
-            <label for="f-tutelado">Tutelado</label>
-            <select id="f-tutelado">
-                <option value="">Todos</option>
-                <?php foreach ($tutelados as $al): ?>
-                    <option value="<?= (int) $al->id ?>"><?= s($al->nombre) ?> (<?= s($al->alias) ?>)<?= $al->curso ? ' · ' . s($al->curso) : '' ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="campo">
-            <span class="etiqueta-filtro" id="f-estado-lbl">Estado</span>
-            <div class="chips-filtro" id="f-estado" role="radiogroup" aria-labelledby="f-estado-lbl">
-                <button type="button" class="chip-f" role="radio" aria-checked="false" data-estado="porRevisar">Por revisar <b data-n="porRevisar">0</b></button>
-                <button type="button" class="chip-f" role="radio" aria-checked="false" data-estado="pendientes">Pendientes <b data-n="pendientes">0</b></button>
-                <button type="button" class="chip-f" role="radio" aria-checked="false" data-estado="completas">Completas <b data-n="completas">0</b></button>
-                <button type="button" class="chip-f" role="radio" aria-checked="false" data-estado="todas">Todas <b data-n="todas">0</b></button>
-            </div>
-        </div>
-    </div>
+    <?php
+    $tuteladosFiltro = $tutelados;
+    $chipsEstado = [
+        [
+            'id' => 'porRevisar',
+            'label' => 'Por revisar',
+            'desc' => 'Tu turno: el tutelado ya marcó partes como hechas y esperan tu revisión.',
+        ],
+        [
+            'id' => 'pendientes',
+            'label' => 'Sin entregar',
+            'desc' => 'Turno del tutelado: tareas con partes que aún no ha marcado como hechas.',
+        ],
+        [
+            'id' => 'devueltas',
+            'label' => 'Devueltas',
+            'desc' => 'Tareas con partes que devolviste con correcciones y esperan reenvío.',
+        ],
+        [
+            'id' => 'completas',
+            'label' => 'Completas',
+            'desc' => 'Todas las partes de la tarea han sido aprobadas.',
+        ],
+        [
+            'id' => 'todas',
+            'label' => 'Todas',
+            'desc' => 'Muestra todas las tareas asignadas sin filtrar por estado.',
+        ],
+    ];
+    include __DIR__ . '/../templates/filtros-tareas.php';
+    ?>
 
     <div id="tareas" class="lista-tareas" aria-live="polite"></div>
 </div>
 
 <!-- Editar tarea -->
 <dialog id="dlg-editar" class="modal-dialogo">
-    <form id="form-editar" method="dialog" class="formulario">
+    <div class="modal-cab">
         <h3>Editar tarea</h3>
+        <button type="button" class="btn-cerrar-modal" data-act="cerrar" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <form id="form-editar" method="dialog" class="formulario">
         <input type="hidden" name="url">
-        <div class="campo"><label>Título</label><input type="text" name="titulo" required></div>
-        <div class="campo"><label>Descripción</label><textarea name="descripcion" rows="3"></textarea></div>
-        <div class="campo"><label>Fecha límite</label><input type="date" name="fecha_limite"></div>
+        <div class="campo"><label for="ed-titulo">Título</label><input id="ed-titulo" type="text" name="titulo" required></div>
+        <div class="campo"><label for="ed-desc">Descripción</label><textarea id="ed-desc" name="descripcion" rows="3"></textarea></div>
+        <div class="campo"><label for="ed-fecha">Fecha límite</label><input id="ed-fecha" type="date" name="fecha_limite"></div>
         <div class="campo">
             <label>Partes</label>
             <div id="editar-partes"></div>
-            <button type="button" class="btn-sec" data-act="add-parte-edit">+ Añadir parte</button>
+            <button type="button" class="btn-sec btn-sm" data-act="add-parte-edit">+ Añadir parte</button>
         </div>
         <div class="acciones-modal">
             <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
-            <button type="submit" class="btn-prim">Guardar</button>
+            <button type="submit" class="btn-prim">Guardar cambios</button>
         </div>
     </form>
 </dialog>
 
 <!-- Duplicar tarea -->
 <dialog id="dlg-duplicar" class="modal-dialogo">
-    <form id="form-duplicar" method="dialog" class="formulario">
+    <div class="modal-cab">
         <h3>Duplicar tarea</h3>
+        <button type="button" class="btn-cerrar-modal" data-act="cerrar" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <form id="form-duplicar" method="dialog" class="formulario">
         <input type="hidden" name="url">
-        <p>Elige a quién se copia:</p>
-        <?php foreach ($tutelados as $al): ?>
-            <label class="check">
-                <input type="checkbox" name="destinos[]" value="<?= (int) $al->id ?>"> <?= s($al->nombre) ?> (<?= s($al->alias) ?>)<?= $al->curso ? ' · ' . s($al->curso) : '' ?>
-            </label>
-        <?php endforeach; ?>
+        <p class="modal-nota">Elige a qué tutelados se les copiará esta tarea:</p>
+        <div class="lista-checks">
+            <?php foreach ($tutelados as $al): ?>
+                <label class="check">
+                    <input type="checkbox" name="destinos[]" value="<?= (int) $al->id ?>">
+                    <span><?= s($al->nombre) ?> <small>(<?= s($al->alias) ?>)<?= $al->curso ? ' · ' . s($al->curso) : '' ?></small></span>
+                </label>
+            <?php endforeach; ?>
+        </div>
         <div class="acciones-modal">
             <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
             <button type="submit" class="btn-prim">Duplicar</button>
@@ -65,7 +89,12 @@
 
 <!-- Historial -->
 <dialog id="dlg-historial" class="modal-dialogo">
-    <h3>Historial</h3>
+    <div class="modal-cab">
+        <h3>Historial de actividad</h3>
+        <button type="button" class="btn-cerrar-modal" data-act="cerrar" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
     <ul id="lista-historial" class="historial"></ul>
     <div class="acciones-modal">
         <button type="button" class="btn-sec" data-act="cerrar">Cerrar</button>

@@ -7,19 +7,52 @@ import { post, toast, activarCierres } from './modules/comun.js';
   const enviar = form.querySelector('[type="submit"]');
   const dlgRelevo = document.querySelector('#dlg-relevo');
   const formRelevo = document.querySelector('#form-relevo');
+  const dlgReset = document.querySelector('#dlg-reset');
+  const formReset = document.querySelector('#form-reset');
+  const dlgVincular = document.querySelector('#dlg-vincular');
+  const formVincular = document.querySelector('#form-vincular');
+  const fTutelados = document.querySelector('#f-tutelados');
+  const sinMatch = document.querySelector('#tutelados-sin-match');
 
   activarCierres();
 
   // Muestra el resultado y recarga para ver la lista al día
   const listo = (r) => {
     toast(r.mensaje, !r.ok);
-    if (r.ok) setTimeout(() => location.reload(), 900);   // deja ver el aviso
+    if (r.ok) setTimeout(() => location.reload(), 900);
   };
+
+  if (fTutelados) {
+    const cards = [...document.querySelectorAll('.tutelado-card')];
+    fTutelados.addEventListener('input', () => {
+      const q = fTutelados.value.trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      let visibles = 0;
+      cards.forEach((c) => {
+        const txt = (c.dataset.filtro || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const ok = !q || txt.includes(q);
+        c.hidden = !ok;
+        if (ok) visibles++;
+      });
+      if (sinMatch) sinMatch.hidden = visibles > 0;
+    });
+  }
+
+  document.querySelector('#btn-copiar-cred')?.addEventListener('click', async () => {
+    const alias = document.querySelector('#c-alias')?.textContent || '';
+    const pass = document.querySelector('#c-pass')?.textContent || '';
+    try {
+      await navigator.clipboard.writeText(`Alias: ${alias}\nContraseña: ${pass}`);
+      toast('Datos copiados al portapapeles');
+    } catch {
+      toast('No se pudo copiar automáticamente', true);
+    }
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     msg.hidden = true;
-    enviar.disabled = true;               // evita crear dos tutelados con un doble clic
+    enviar.disabled = true;
     let r;
     try {
       r = await post('/api/tutelado', new FormData(form));
@@ -32,15 +65,13 @@ import { post, toast, activarCierres } from './modules/comun.js';
       msg.hidden = false;
       return;
     }
-    // textContent: nunca innerHTML con datos del servidor
     document.querySelector('#c-alias').textContent = r.alias;
     document.querySelector('#c-pass').textContent = r.password;
     creado.hidden = false;
     form.reset();
     toast('Tutelado creado');
-    // La lista se refresca al recargar; el aviso se añade una sola vez
     if (!document.querySelector('#nota-recarga')) {
-      document.querySelector('.subtitulo').insertAdjacentHTML('afterend',
+      document.querySelector('.cab-seccion-tutelados')?.insertAdjacentHTML('afterend',
         '<p class="nota" id="nota-recarga">Recarga la página para ver al nuevo tutelado en la lista.</p>');
     }
   });
@@ -48,18 +79,23 @@ import { post, toast, activarCierres } from './modules/comun.js';
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    const id = b.closest('[data-id]')?.dataset.id;
+    const tarjeta = b.closest('[data-id]');
+    const id = tarjeta?.dataset.id;
+    const nombreAlumno = tarjeta?.querySelector('.tutelado-info h4 span')?.textContent?.trim() || '';
 
     if (b.dataset.act === 'reset') {
-      const pw = prompt('Nueva contraseña (mínimo 6 caracteres):');
-      if (!pw) return;
-      const r = await post('/api/tutelado/password', { id, password: pw });
-      toast(r.mensaje, !r.ok);
+      formReset.reset();
+      formReset.id.value = id;
+      document.querySelector('#reset-alumno').textContent = nombreAlumno;
+      dlgReset.showModal();
+      return;
     }
     if (b.dataset.act === 'vincular') {
-      const correo = prompt('Correo del tutor al que quieres invitar:');
-      if (!correo) return;
-      listo(await post('/api/vinculo', { tutelado_id: id, correo }));
+      formVincular.reset();
+      formVincular.tutelado_id.value = id;
+      document.querySelector('#vincular-alumno').textContent = nombreAlumno;
+      dlgVincular.showModal();
+      return;
     }
 
     const tutorId = b.closest('[data-tutor]')?.dataset.tutor;
@@ -71,34 +107,28 @@ import { post, toast, activarCierres } from './modules/comun.js';
       listo(await post('/api/vinculo/eliminar', { tutelado_id: id, tutor_id: tutorId }));
     }
 
-    // Pasar la responsabilidad a otro tutor (debe aceptar)
     if (b.dataset.act === 'hacer-responsable') {
       if (!confirm(`¿Proponer a ${nombre} como responsable? Tendrá que aceptar.`)) return;
       listo(await post('/api/vinculo/responsable', { tutelado_id: id, tutor_id: tutorId }));
     }
 
-    // El responsable sale: primero elige quién lo releva
     if (b.dataset.act === 'salir-responsable') {
-      const tarjeta = b.closest('[data-id]');
       const select = formRelevo.querySelector('select');
       select.replaceChildren();
       tarjeta.querySelectorAll('.tutores [data-tutor]').forEach((li) => {
-        if (li.dataset.tutor === tutorId) return;           // yo no
-        select.add(new Option(li.dataset.nombre, li.dataset.tutor));   // Option escapa el texto
+        if (li.dataset.tutor === tutorId) return;
+        select.add(new Option(li.dataset.nombre, li.dataset.tutor));
       });
       formRelevo.querySelector('[name="tutelado_id"]').value = id;
-      document.querySelector('#relevo-alumno').textContent = tarjeta.querySelector('h4').firstChild.textContent.trim();
+      document.querySelector('#relevo-alumno').textContent = nombreAlumno;
       dlgRelevo.showModal();
     }
 
-    // Único tutor: puede eliminar al tutelado con todo lo suyo
     if (b.dataset.act === 'eliminar-tutelado') {
-      const alumno = b.closest('[data-id]').querySelector('h4').firstChild.textContent.trim();
-      if (!confirm(`Eres el único tutor de ${alumno}.\n\nSi lo eliminas se borran también todas sus tareas, partes e historial. No se puede deshacer.\n\n¿Eliminar al tutelado?`)) return;
+      if (!confirm(`Eres el único tutor de ${nombreAlumno}.\n\nSi lo eliminas se borran también todas sus tareas, partes e historial. No se puede deshacer.\n\n¿Eliminar al tutelado?`)) return;
       listo(await post('/api/tutelado/eliminar', { tutelado_id: id }));
     }
 
-    // Invitaciones: aceptar o rechazar las recibidas, cancelar las enviadas
     if (b.dataset.act === 'responder') {
       const inv = b.closest('[data-inv]').dataset.inv;
       listo(await post('/api/invitacion/responder', { id: inv, aceptar: b.dataset.aceptar }));
@@ -106,6 +136,20 @@ import { post, toast, activarCierres } from './modules/comun.js';
     if (b.dataset.act === 'cancelar-invitacion') {
       listo(await post('/api/invitacion/cancelar', { id: b.closest('[data-inv]').dataset.inv }));
     }
+  });
+
+  formReset.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await post('/api/tutelado/password', new FormData(formReset));
+    toast(r.mensaje, !r.ok);
+    if (r.ok) dlgReset.close();
+  });
+
+  formVincular.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await post('/api/vinculo', new FormData(formVincular));
+    if (r.ok) dlgVincular.close();
+    listo(r);
   });
 
   formRelevo.addEventListener('submit', async (e) => {

@@ -1,21 +1,21 @@
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .alerta {
-  padding: 1rem 1rem 1rem 3rem;
-  text-transform: uppercase;
-  font-weight: 700;
-  margin: 1rem 0;
-  font-size: 2rem;
-  max-width: 80rem;
+  padding: 1.1rem 1.5rem;
+  font-weight: 600;
+  margin: 1.2rem 0;
+  font-size: 1.4rem;
+  border-radius: var(--radius-sm);
+  border-left: 0.4rem solid transparent;
+
   &.error {
-    background: color.adjust(v.$rojo, $lightness: 60%);
-    border-left: 0.5rem solid v.$rojo;
-    color: v.$rojo;
+    background: var(--danger-soft);
+    border-left-color: var(--danger);
+    color: var(--danger-text);
   }
   &.exito {
-   background: color.adjust(v.$verde, $lightness: 60%);
-    border-left: 0.5rem solid v.$verde;
-    color: v.$verde;
+    background: var(--success-soft);
+    border-left-color: var(--success);
+    color: var(--success-text);
   }
 }

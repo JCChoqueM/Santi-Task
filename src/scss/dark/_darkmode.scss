@@ -1,221 +1,60 @@
 @use 'base/variables' as v;
-@use 'base/mixins' as m;
-@use 'sass:color';
+
 @media (prefers-color-scheme: dark) {
-  $grisOscuro: #2c2c3b;
-  body {
-    background-color: $grisOscuro;
-  }
-  .tagline,
-  .formulario label,
-  .login .acciones a,
-  .crear .acciones a,
-  .olvide .acciones a {
-    color: v.$blanco;
-  }
-  .descripcion-pagina,
-  .formulario .campo input,
-  .nombre-pagina {
-    color: v.$grisClaro;
-  }
-  .formulario .campo input {
-    background-color: color.scale(v.$grisOscuro, $lightness: -20%);
-  }
-
-  .alerta.error {
-    background-color: v.$blanco;
-    &::placeholder {
-      background-color: color.scale(v.$grisClaro, $lightness: 30%);
-    }
-  }
-  .sidebar {
-    @include m.tablet {
-      background-color: color.scale(v.$grisOscuro, $lightness: 5%);
-    }
-    .sidebar-nav a {
-      &.activo,
-      &:hover {
-        background-color: v.$naranja;
-      }
-    }
-  }
-
-  .barra-mobile,
-  .barra {
-    background-color: color.adjust(v.$grisOscuro, $lightness: -7%);
-  }
-
-  .barra {
-    p {
-      color: v.$naranja;
-      span {
-        color: v.$grisClaro;
-      }
-    }
-    .cerrar-sesion {
-      @include m.boton(v.$naranja, v.$blanco);
-      font-size: 1.2rem;
-      padding: 1rem;
-      border-radius: 0.5rem;
-      margin: 0;
-    }
-  }
-  .filtros {
-    background-color: color.scale(v.$grisOscuro, $lightness: 10%);
-    h2,
-    label {
-      color: v.$blanco;
-    }
-    input[type='radio'] {
-      accent-color: v.$naranja;
-    }
-  }
-  .dashboard {
-    background-color: v.$grisOscuro;
-    .enlace {
-      color: v.$blanco;
-      &:hover {
-        color: v.$naranja;
-      }
-    }
-    .formulario input:not([type='submit']) {
-      background-color: color.scale(v.$grisOscuro, $lightness: 20%);
-
-      color: v.$blanco;
-      &::placeholder {
-        color: color.scale(v.$grisOscuro, $lightness: 30%);
-      }
-    }
-  }
-
-  .listado-tareas .tarea {
-    background-color: color.scale(v.$grisOscuro, $lightness: 10%);
-    border: none;
-    p {
-      color: v.$grisClaro;
-    }
-  }
-  .modal .formulario {
-    background-color: color.scale(v.$grisOscuro, $lightness: 5%);
-    input[type='text'] {
-      background-color: color.scale(v.$grisOscuro, $lightness: 20%);
-      border: none;
-      color: v.$blanco;
-      &::placeholder {
-        color: v.$grisOscuro;
-      }
-    }
-    legend {
-      color: v.$grisClaro;
-    }
-  }
-
-  // ---------------------------------------------------------------
-  // Paso 7b: componentes del panel (tareas, partes, modales, avisos)
-  // ---------------------------------------------------------------
-  $tarjeta: #34344a;
-  $linea: #4a4a63;
-  $suave: #c5c9d3;      // texto secundario
-  $campo: color.scale($grisOscuro, $lightness: 20%);
-  $borde-campo: #8a8aa8;
-  $placeholder: #d1d5db;
-
-  // Controles nativos (selector desplegable, calendario, barras) en oscuro
   :root {
     color-scheme: dark;
+    --bg: #0f172a;
+    --bg-elevated: #1e293b;
+    --surface: #1e293b;
+    --surface-muted: #162032;
+    --surface-hover: #293548;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --placeholder: #64748b;
+
+    --accent: #818cf8;
+    --accent-hover: #6366f1;
+    --accent-soft: rgba(129, 140, 248, 0.16);
+    --accent-text: #a5b4fc;
+
+    --success: #4ade80;
+    --success-soft: rgba(74, 222, 128, 0.15);
+    --success-text: #86efac;
+
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.16);
+    --warning-text: #fcd34d;
+
+    --info: #38bdf8;
+    --info-soft: rgba(56, 189, 248, 0.16);
+    --info-text: #7dd3fc;
+
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.15);
+    --danger-text: #fca5a5;
+
+    --sidebar-bg: linear-gradient(180deg, #0b1120 0%, #172036 100%);
+    --sidebar-text: #e2e8f0;
+    --sidebar-active: rgba(129, 140, 248, 0.22);
+    --sidebar-hover: rgba(255, 255, 255, 0.08);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.55);
+    --ring: 0 0 0 3px rgba(129, 140, 248, 0.28);
   }
 
-  .dashboard {
-    h3 { color: v.$grisClaro; }
-    p { color: $suave; }
-    .nota,
-    .etiqueta { color: $suave; }
-
-    // Mismo aspecto para input, textarea y select (la regla anterior de input
-    // usaba un gris claro con un placeholder casi invisible)
-    .formulario input:not([type='submit']),
-    .formulario textarea,
-    .formulario select {
-      background-color: $campo;
-      border: 1px solid $borde-campo;
-      color: v.$blanco;
-      &::placeholder { color: $placeholder; }
+  .toast {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.1);
+    &.error {
+      background: #dc2626;
+      color: #fff;
     }
   }
-
-  .barra .rol {
-    background: $linea;
-    color: v.$grisClaro;
-  }
-
-  .filtros-tutor {
-    label,
-    .etiqueta-filtro,
-    .check { color: v.$grisClaro; }
-    .chip-f {
-      background: $campo;
-      border-color: $borde-campo;
-      color: v.$grisClaro;
-      &.activo { background: v.$indigo; border-color: v.$indigo; color: v.$blanco; }
-    }
-    select {
-      background: $campo;
-      border-color: $borde-campo;
-      color: v.$blanco;
-    }
-  }
-
-  .tarea-card,
-  .tarjeta,
-  .modal-dialogo {
-    background: $tarjeta;
-    color: v.$grisClaro;
-    .desc,
-    .comentario,
-    .meta { color: $suave; }
-    .tutelado-tag {
-      background: rgba(129, 140, 248, 0.22);
-      color: #c7d2fe;
-    }
-  }
-
-  .parte { border-bottom-color: $linea; }
-  .parte .parte-acc .com {
-    background: $campo;
-    border-color: $borde-campo;
-    color: v.$blanco;
-    &::placeholder { color: $placeholder; }
-  }
-
-  .est {
-    &.est-pendiente { background: $linea; color: v.$grisClaro; }
-    &.est-hecha     { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
-    &.est-aprobada  { background: rgba(74, 222, 128, 0.18); color: #86efac; }
-    &.est-completada { background: rgba(74, 222, 128, 0.18); color: #86efac; }
-  }
-  .badge-done { color: #4ade80; }
-  .prog { color: $suave; }
-  .venc { color: #fca5a5; }
-  .seg i { background: $linea; }
-
-  .aviso-devuelta {
-    background: #4a2c2c;
-    border-left-color: #f87171;
-  }
-  .tarea-card.vencida { border-left-color: #f87171; }
-  summary.cab::after { border-color: $suave; }
-
-  .chip { background: $linea; color: v.$grisClaro; }
-  .btn-link {
-    color: #93b4ff;
-    &.peligro { color: #fca5a5; }
-  }
-
-  .modal-dialogo .historial li {
-    border-bottom-color: $linea;
-    small { color: $suave; }
-  }
-
-  // El aviso negro se perdería sobre el fondo oscuro; el de error sigue en rojo
-  .toast { background: v.$grisClaro; color: #1f2937; }
 }

@@ -70,6 +70,7 @@ $router->post('/api/personal/parte', [PersonalController::class, 'marcar_parte']
 
 // API de partes
 $router->post('/api/parte/hecha', [ParteController::class, 'marcar_hecha']);
+$router->post('/api/parte/cancelar', [ParteController::class, 'cancelar_hecha']);
 $router->post('/api/parte/revisar', [ParteController::class, 'revisar']);
 $router->post('/api/tarea/hechas', [ParteController::class, 'marcar_todas_hechas']);
 $router->post('/api/tarea/completar', [ParteController::class, 'completar_tarea']);

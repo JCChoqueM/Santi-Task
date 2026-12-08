@@ -2,19 +2,27 @@
 @use 'base/variables' as v;
 
 .acciones {
+  margin-top: 2.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  align-items: center;
+
   @include m.tablet {
-    display: flex;
+    flex-direction: row;
     justify-content: space-between;
   }
 
-  margin-top: 5rem;
   a {
-    display: block;
+    display: inline-block;
     text-align: center;
-    margin-bottom: 2rem;
-    color: v.$negro;
-    &:last-of-type {
-      margin-bottom: 0;
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: color 0.15s ease;
+
+    &:hover {
+      text-decoration: underline;
     }
   }
 }

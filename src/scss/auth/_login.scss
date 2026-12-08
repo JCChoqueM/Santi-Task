@@ -1,19 +1,42 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
+
+.auth-pagina {
+  padding: 4rem 0 6rem;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 2.6rem 2.2rem;
+  box-shadow: var(--shadow-md);
+
+  @include m.tablet {
+    padding: 3.4rem 3.6rem;
+  }
+
+  .formulario {
+    margin-top: 0;
+  }
+
+  input[type='submit'],
+  .boton {
+    width: 100%;
+    padding: 1.2rem 2rem;
+    font-size: 1.55rem;
+    margin-top: 0.8rem;
+  }
+}
 
 .login {
-  margin-top: 5rem;
   .claudetask {
-     @include m.textoDegradado(v.$cyan);
+    @include m.textoDegradado(v.$cyan);
   }
-
   input[type='submit'] {
-   @include m.boton(v.$cyan, v.$blanco);
+    @include m.boton(v.$cyan, block);
   }
-  .acciones {
-    a {
+  .acciones a {
     color: v.$cyan;
-    }
   }
 }

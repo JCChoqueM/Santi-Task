@@ -1,18 +1,14 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .crear {
-  margin-top: 5rem;
   .claudetask {
     @include m.textoDegradado(v.$morado);
   }
   input[type='submit'] {
-    @include m.boton(v.$morado, v.$blanco);
+    @include m.boton(v.$morado, block);
   }
-  .acciones {
-    a {
-      color: v.$morado;
-    }
+  .acciones a {
+    color: v.$morado;
   }
 }

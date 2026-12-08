@@ -35,38 +35,38 @@
 @mixin boton($bgColor, $display) {
   background-color: $bgColor;
   color: v.$blanco;
-  font-weight: bold;
+  font-weight: 600;
   text-decoration: none;
-  padding: 1rem 3rem;
+  padding: 1rem 2rem;
   text-align: center;
-  margin-top: calc(v.$separacion / 2);
   display: $display;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+  cursor: pointer;
 
-  &:hover {
-    background-color: color.adjust($bgColor, $lightness: 5%);
-    cursor: pointer;
+  &:hover:not(:disabled) {
+    background-color: color.adjust($bgColor, $lightness: -6%);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 }
-/* @mixin heading($color: red, $border-radius: false) {
-  //$color es un parámetro y red es el valor por defecto
-  text-transform: uppercase;
-  font-size: 2.4rem;
-  color: $color;
-  letter-spacing: 1px;
-  background-color: black;
-  @if $border-radius {
-    border-radius: 1rem;
-  }
-} */
 
 @mixin textoDegradado($color) {
-   background: linear-gradient(to right, $color 0%, color.adjust($color, $lightness: 30%) 100%);
-        color: transparent;
-        background-clip: text;
-        text-align: center;
-        font-size: 7rem;
-        @include tablet {
-            font-size: 10rem;
-        }
+  background: linear-gradient(135deg, $color 0%, color.adjust($color, $lightness: 18%) 100%);
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-align: center;
+  font-size: 4.8rem;
+  line-height: 1.05;
+  margin-bottom: 0.8rem;
+  @include tablet {
+    font-size: 6.4rem;
+  }
 }

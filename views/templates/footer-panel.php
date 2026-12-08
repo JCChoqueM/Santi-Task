@@ -1,4 +1,4 @@
-        </div><!-- /.contenido -->
+        </main><!-- /.contenido -->
     </div><!-- /.principal -->
 </div><!-- /.dashboard -->
 <?php

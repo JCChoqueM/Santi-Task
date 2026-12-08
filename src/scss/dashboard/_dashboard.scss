@@ -1,86 +1,143 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .dashboard {
-  background-color: v.$grisClaro;
+  background-color: var(--bg);
+  min-height: 100vh;
+  min-height: 100dvh;
 
   @include m.tablet {
     display: flex;
     height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
   }
+
   .principal {
     flex: 1;
-    overflow-y: auto;
-  }
-  .contenido {
-    padding: 2rem;
-    .nombre-pagina {
-      font-size: 2.8rem;
-      text-align: center;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    @include m.tablet {
+      overflow-y: auto;
     }
   }
 
-  // Tipografía del panel: más compacta que la del login
-  h3 {
-    font-size: 2.2rem;
-    margin: 0 0 1.5rem;
+  .contenido {
+    padding: 1.2rem 1.2rem 2.8rem;
+    flex: 1;
+
+    @include m.tablet {
+      padding: 2.8rem 3.2rem 5rem;
+    }
+
+    .encabezado-pagina {
+      max-width: 92rem;
+      margin: 0 auto 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.2rem;
+
+      @include m.tablet {
+        margin-bottom: 2.2rem;
+      }
+    }
+
+    .nombre-pagina {
+      font-size: 2.1rem;
+      line-height: 1.2;
+      margin: 0;
+      text-align: left;
+      color: var(--text);
+
+      @include m.tablet {
+        font-size: 3rem;
+      }
+    }
   }
+
+  // Tipografía del panel
+  h3 {
+    font-size: 2rem;
+    margin: 0 0 1.4rem;
+  }
+
   h4 {
     font-family: v.$fuente_headings;
     font-weight: 700;
-    font-size: 1.8rem;
+    font-size: 1.75rem;
   }
+
   p {
     font-size: 1.5rem;
-    line-height: 1.5;
+    line-height: 1.55;
   }
+
   .alerta {
     font-size: 1.4rem;
-    text-transform: none;
-    padding: 1rem 1.5rem;
+    padding: 1rem 1.4rem;
   }
 
   .formulario {
-    margin-top: 2rem;
-    // En el panel la etiqueta va encima del campo
+    margin-top: 0;
+
     .campo {
       flex-direction: column;
       align-items: stretch;
+
       label {
-        flex: none;
-        margin-bottom: 0.6rem;
-        font-weight: 700;
+        margin-bottom: 0;
+        font-weight: 600;
         font-size: 1.4rem;
       }
-      > input,
-      > textarea,
-      > select {
-        flex: none;
-        width: 100%;
+    }
+
+    input[type='submit'],
+    .boton {
+      @include m.boton(v.$indigo, inline-flex);
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      padding: 1.15rem 2rem;
+      font-size: 1.5rem;
+      font-weight: 700;
+      border-radius: var(--radius-sm);
+      margin-top: 0.6rem;
+
+      @include m.tablet {
+        width: auto;
+        min-width: 18rem;
       }
-    }
-    input:not([type='submit']),
-    textarea,
-    select {
-      background-color: v.$blanco;
-    }
-    input[type='submit'] {
-      @include m.boton(v.$indigo, v.$blanco);
-      padding: 1rem;
-      text-transform: uppercase;
-      font-weight: bold;
-      font-size: 1.4rem;
-      border-radius: 1rem;
-      margin-bottom: 2rem;
     }
   }
 
+  .enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--accent-text);
+    font-weight: 600;
+    font-size: 1.45rem;
+    margin-bottom: 1.6rem;
+    transition: color 0.15s ease;
 
-  .enlace{
-    color: v.$indigo;
-    &:hover{
-      color: color.adjust(v.$naranja, $lightness: -20%);
+    &:hover {
+      color: var(--accent);
+      text-decoration: underline;
     }
+  }
+}
+
+.card-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.6rem 1.4rem;
+  box-shadow: var(--shadow-sm);
+
+  @include m.tablet {
+    padding: 2.8rem;
   }
 }

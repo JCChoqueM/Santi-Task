@@ -1,12 +1,11 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .mensaje {
-  margin-top: 5rem;
   .claudetask {
-     @include m.textoDegradado(v.$naranja);
+    @include m.textoDegradado(v.$naranja);
   }
-
-
+  .acciones {
+    justify-content: center;
+  }
 }

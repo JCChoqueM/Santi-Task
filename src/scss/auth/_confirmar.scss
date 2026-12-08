@@ -1,18 +1,14 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .confirmar {
-  margin-top: 5rem;
   .claudetask {
-     @include m.textoDegradado(v.$indigo);
+    @include m.textoDegradado(v.$indigo);
   }
-
- 
   .acciones {
     justify-content: center;
     a {
-    color: v.$indigo;
+      color: v.$indigo;
     }
   }
 }

@@ -39,6 +39,27 @@ class ParteController
         responderJson(['tipo' => 'exito', 'mensaje' => 'Listo, tu tutor lo revisará']);
     }
 
+    // POST /api/parte/cancelar   id  (tutelado dueño: deshace "Ya lo hice" mientras siga en revisión)
+    public static function cancelar_hecha()
+    {
+        isTutelado(true);
+        verificarCsrf(true);
+
+        $parte = Parte::find((int) self::texto('id'));
+        $tarea = $parte ? Tarea::find((int) $parte->tarea_id) : null;
+        if (!$tarea || (int) $tarea->tutelado_id !== (int) $_SESSION['id']) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Esa tarea no es tuya.'], 403);
+        }
+        if ($parte->estado !== 'hecha') {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Esta parte ya no está esperando revisión.'], 400);
+        }
+
+        $parte->estado = 'pendiente';
+        $parte->guardar();
+        Historial::registrar((int) $tarea->id, $parte->titulo, 'reabrir', 'tutelado', (int) $_SESSION['id']);
+        responderJson(['tipo' => 'exito', 'mensaje' => 'Entrega cancelada, vuelve a estar por hacer']);
+    }
+
     // POST /api/parte/revisar   id, accion (aprobar|devolver|reabrir), comentario
     public static function revisar()
     {

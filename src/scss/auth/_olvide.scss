@@ -1,19 +1,14 @@
 @use 'base/mixins' as m;
 @use 'base/variables' as v;
-@use 'sass:color';
 
 .olvide {
-  margin-top: 5rem;
   .claudetask {
     @include m.textoDegradado(v.$rosa);
   }
-
   input[type='submit'] {
-    @include m.boton(v.$rosa, v.$blanco);
+    @include m.boton(v.$rosa, block);
   }
-  .acciones {
-    a {
-      color: v.$rosa;
-    }
+  .acciones a {
+    color: v.$rosa;
   }
 }

@@ -46,7 +46,7 @@ export function toast(mensaje, error = false) {
   t.className = error ? 'toast error' : 'toast';
   clearTimeout(t._h);
   if (popover) {
-    if (t.matches(':popover-open')) t.hidePopover();   // lo reabre por encima de lo último abierto
+    if (t.matches(':popover-open')) t.hidePopover();
     t.showPopover();
   } else {
     t.hidden = false;
@@ -61,8 +61,46 @@ export function fmtFecha(f) {
   return d.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '');
 }
 
-// Hora del servidor "2026-11-05 05:15:12" (MySQL la guarda en UTC en DOM Cloud, LIM-19)
-// -> la misma hora en la zona del navegador, mismo formato. Si no se entiende, se deja igual.
+// Días calendario desde hoy hasta "YYYY-MM-DD" (negativo si ya pasó, null si no hay fecha)
+export function diasHasta(f) {
+  if (!f) return null;
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const limite = new Date(f + 'T00:00:00');
+  if (Number.isNaN(limite.getTime())) return null;
+  return Math.round((limite - hoy) / 86400000);
+}
+
+// Fecha contextual con urgencia relativa para tarjetas de tarea
+export function fmtFechaMeta(f, completa = false, vencida = false) {
+  const diffDias = diasHasta(f);
+  if (diffDias === null) {
+    return { texto: 'Sin fecha', clase: '' };
+  }
+  const corta = fmtFecha(f);
+
+  if (vencida && !completa) {
+    const atraso = Math.abs(diffDias);
+    const suf = atraso === 1 ? 'ayer' : `hace ${atraso} d`;
+    return { texto: `Venció ${suf} (${corta})`, clase: 'vencida' };
+  }
+  if (!completa) {
+    if (diffDias === 0) return { texto: `Vence hoy (${corta})`, clase: 'proxima' };
+    if (diffDias === 1) return { texto: `Vence mañana (${corta})`, clase: 'proxima' };
+    if (diffDias > 1 && diffDias <= 3) return { texto: `En ${diffDias} días (${corta})`, clase: 'proxima' };
+  }
+  return { texto: `Para el ${corta}`, clase: '' };
+}
+
+export function chipFecha(t) {
+  const { texto, clase } = fmtFechaMeta(t.fecha_limite, t.progreso?.completa, t.vencida);
+  return `<span class="fecha-chip${clase ? ' ' + clase : ''}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    <span>${esc(texto)}</span>
+  </span>`;
+}
+
+// Hora del servidor "2026-11-05 05:15:12" -> hora local del navegador
 export function fmtHora(h) {
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(h || '');
   if (!m) return h || '';
@@ -79,7 +117,18 @@ export function barra(partes) {
     partes.map((p) => `<i class="s-${p.estado}"></i>`).join('') + '</div>';
 }
 
-export function insignia(estado, rol) {
+// Mini barra segmentada para la cabecera contraída (hasta 12 segmentos visuales)
+export function barraMini(partes) {
+  if (!partes?.length) return '';
+  return '<div class="seg-mini" aria-hidden="true">' +
+    partes.slice(0, 12).map((p) => `<i class="s-${p.estado}"></i>`).join('') + '</div>';
+}
+
+export function insignia(estado, rol, devuelta = false) {
+  if (estado === 'pendiente' && devuelta) {
+    const etiqueta = rol === 'tutor' ? 'Devuelta' : 'Por corregir';
+    return `<span class="est est-devuelta">${etiqueta}</span>`;
+  }
   const textos = {
     tutor:    { pendiente: 'Pendiente', hecha: 'Por revisar', aprobada: 'Aprobada' },
     tutelado: { pendiente: 'Por hacer', hecha: 'Esperando al tutor', aprobada: 'Aprobada' },
@@ -93,18 +142,32 @@ const ACCIONES = { hecha: 'marcó como hecha', aprobar: 'aprobó', devolver: 'de
 export async function abrirHistorial(url) {
   const dlg = document.querySelector('#dlg-historial');
   const ul = document.querySelector('#lista-historial');
+  ul.innerHTML = '<li class="hist-cargando">Cargando movimientos...</li>';
+  dlg.showModal();
   const { historial = [] } = await get('/api/historial?url=' + encodeURIComponent(url));
   ul.innerHTML = historial.length
     ? historial.map((h) =>
-        `<li><strong>${esc(h.por)}</strong> ${ACCIONES[h.accion] || esc(h.accion)} «${esc(h.parte)}»
-         <small>${esc(fmtHora(h.cuando))}</small></li>`).join('')
-    : '<li>Sin movimientos todavía.</li>';
-  dlg.showModal();
+        `<li>
+          <span class="hist-linea"><strong>${esc(h.por)}</strong> ${ACCIONES[h.accion] || esc(h.accion)} «${esc(h.parte)}»</span>
+          <small>${esc(fmtHora(h.cuando))}</small>
+        </li>`).join('')
+    : '<li class="hist-vacio">Sin movimientos todavía.</li>';
 }
 
-// Cierra cualquier <dialog> con data-act="cerrar"
+// Cierra cualquier <dialog> con data-act="cerrar" o clic en el backdrop
 export function activarCierres() {
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-act="cerrar"]')) e.target.closest('dialog').close();
+    const btnCerrar = e.target.closest('[data-act="cerrar"]');
+    if (btnCerrar) {
+      btnCerrar.closest('dialog')?.close();
+      return;
+    }
+    if (e.target instanceof HTMLDialogElement && e.target.open) {
+      const rect = e.target.getBoundingClientRect();
+      const fuera =
+        e.clientX < rect.left || e.clientX > rect.right ||
+        e.clientY < rect.top || e.clientY > rect.bottom;
+      if (fuera) e.target.close();
+    }
   });
 }

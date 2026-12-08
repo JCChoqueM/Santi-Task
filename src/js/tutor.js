@@ -1,55 +1,16 @@
-import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activarCierres } from './modules/comun.js';
+import {
+  esc, post, get, toast, barra, barraMini, chipFecha,
+  insignia, abrirHistorial, activarCierres,
+} from './modules/comun.js';
+import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
 
 (function () {
   const cont = document.querySelector('#tareas');
   const fTutelado = document.querySelector('#f-tutelado');
   const fEstado = document.querySelector('#f-estado');
-  let tareas = [];
-  let estado = 'porRevisar';       // al abrir o recargar siempre empieza en «Por revisar»
-  const abiertas = new Set();      // tareas desplegadas: se recuerdan en memoria; al recargar la página todas vuelven contraídas
-
-  const FILTROS = {
-    todas: () => true,
-    porRevisar: (t) => t.partes.some((p) => p.estado === 'hecha'),
-    pendientes: (t) => t.partes.some((p) => p.estado === 'pendiente'),
-    completas: (t) => t.progreso.completa,
-  };
+  const abiertas = new Set();
 
   activarCierres();
-
-  async function cargar() {
-    const q = new URLSearchParams();
-    if (fTutelado.value) q.set('tutelado', fTutelado.value);
-    const data = await get('/api/tareas?' + q);
-    tareas = data.tareas || [];
-    pintar();
-  }
-
-  function pintarParte(p) {
-    let acciones = '';
-    if (p.estado === 'hecha') {
-      acciones = `
-        <input type="text" class="com" placeholder="Comentario (opcional)" maxlength="500" aria-label="Comentario">
-        <button class="btn-prim" data-act="aprobar" data-id="${p.id}">Aprobar</button>
-        <button class="btn-sec" data-act="devolver" data-id="${p.id}">Devolver</button>`;
-    } else if (p.estado === 'pendiente') {
-      // El tutor puede aprobar aunque el alumno no la haya marcado como hecha
-      acciones = `<button class="btn-prim" data-act="aprobar" data-id="${p.id}">Aprobar</button>`;
-    } else if (p.estado === 'aprobada') {
-      acciones = `<button class="btn-link" data-act="reabrir" data-id="${p.id}">Reabrir</button>`;
-    }
-    const com = p.comentario ? `<p class="comentario">«${esc(p.comentario)}»</p>` : '';
-    return `<li class="parte" data-id="${p.id}">
-      <div class="parte-fila"><span>${esc(p.titulo)}</span> ${insignia(p.estado, 'tutor')}</div>
-      ${com}<div class="parte-acc">${acciones}</div></li>`;
-  }
-
-  function pintarContadores() {
-    for (const k of Object.keys(FILTROS)) {
-      const n = fEstado.querySelector(`[data-n="${k}"]`);
-      if (n) n.textContent = tareas.filter(FILTROS[k]).length;
-    }
-  }
 
   function etiquetaTutelado(tu) {
     if (!tu) return '';
@@ -62,77 +23,108 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
     </span>`;
   }
 
-  function pintar() {
-    pintarContadores();
-    const visibles = tareas.filter(FILTROS[estado]);   // el servidor ya las envía de la más nueva a la más antigua
-    if (!visibles.length) {
-      cont.innerHTML = '<p class="vacio">No hay tareas para mostrar.</p>';
-      return;
+  function pintarParte(p) {
+    let acciones = '';
+    if (p.estado === 'hecha') {
+      acciones = `
+        <input type="text" class="com" placeholder="Comentario opcional..." maxlength="500" aria-label="Comentario">
+        <div class="parte-btns">
+          <button class="btn-sec" data-act="devolver" data-id="${p.id}">Devolver</button>
+          <button class="btn-prim" data-act="aprobar" data-id="${p.id}">Aprobar</button>
+        </div>`;
+    } else if (p.estado === 'pendiente') {
+      const espera = p.devuelta
+        ? 'Esperando corrección del tutelado'
+        : 'El tutelado aún no la entrega';
+      acciones = `
+        <span class="parte-espera">${espera}</span>
+        <div class="parte-btns">
+          <button class="btn-link" data-act="aprobar" data-id="${p.id}" title="Dar por aprobada sin esperar a que el tutelado la entregue">Aprobar sin entrega</button>
+        </div>`;
+    } else if (p.estado === 'aprobada') {
+      acciones = `
+        <div class="parte-btns">
+          <button class="btn-link" data-act="reabrir" data-id="${p.id}">Reabrir</button>
+        </div>`;
     }
-    cont.innerHTML = visibles.map((t) => {
-      const pr = t.progreso;
-      const porRev = t.partes.filter((p) => p.estado === 'hecha').length;
-      const estadoTxt = pr.completa
-        ? '<span class="badge-done">Completada</span>'
-        : `<span class="prog">${pr.ok} de ${pr.total} partes</span>`;
-      const rev = porRev ? `<span class="est est-hecha">${porRev} por revisar</span>` : '';
-      const venc = t.vencida ? '<span class="venc">Vencida</span>' : '';
-      const dueno = etiquetaTutelado(t.tutelado);
-      return `<details class="tarea-card${t.vencida ? ' vencida' : ''}" data-url="${esc(t.url)}"${abiertas.has(t.url) ? ' open' : ''}>
-        <summary class="cab">
-          <div class="cab-titulo"><h4>${esc(t.titulo)}</h4>
-          <p class="meta">${dueno}<span>${t.fecha_limite ? 'Para el ' + fmtFecha(t.fecha_limite) : 'Sin fecha'}</span> ${venc}</p></div>
-          <div class="cab-estado">${rev}${estadoTxt}</div>
-        </summary>
-        <div class="cuerpo">
-          ${t.descripcion ? `<p class="desc">${esc(t.descripcion)}</p>` : ''}
-          ${barra(t.partes)}
-          <ul class="partes">${t.partes.map(pintarParte).join('')}</ul>
-          <footer>
-            ${pr.completa ? '' : '<button class="btn-prim" data-act="completar">Completado</button>'}
+    const com = p.comentario ? `<p class="comentario">«${esc(p.comentario)}»</p>` : '';
+    const listaCls = p.estado === 'aprobada' ? ' parte-lista' : '';
+    return `<li class="parte${listaCls}" data-id="${p.id}">
+      <div class="parte-fila"><span>${esc(p.titulo)}</span> ${insignia(p.estado, 'tutor', p.devuelta)}</div>
+      ${com}<div class="parte-acc">${acciones}</div></li>`;
+  }
+
+  function renderTarjeta(t) {
+    const pr = t.progreso;
+    const porRev = t.partes.filter((p) => p.estado === 'hecha').length;
+    const estadoTxt = pr.completa
+      ? '<span class="badge-done">Completada</span>'
+      : `<span class="prog">${pr.ok}/${pr.total} partes</span>`;
+    const rev = porRev ? `<span class="est est-hecha">${porRev} por revisar</span>` : '';
+    const venc = t.vencida ? '<span class="venc">Vencida</span>' : '';
+    const clsEstado = t.vencida
+      ? ' vencida'
+      : (pr.completa ? ' estado-completa' : (porRev ? ' estado-revision' : ''));
+
+    return `<details class="tarea-card${clsEstado}" data-url="${esc(t.url)}"${abiertas.has(t.url) ? ' open' : ''}>
+      <summary class="cab">
+        <div class="cab-titulo">
+          <h4>${esc(t.titulo)}</h4>
+          <p class="meta">${etiquetaTutelado(t.tutelado)}${chipFecha(t)}${venc}</p>
+        </div>
+        <div class="cab-estado">${barraMini(t.partes)}${rev}${estadoTxt}</div>
+      </summary>
+      <div class="cuerpo">
+        ${t.descripcion ? `<p class="desc">${esc(t.descripcion)}</p>` : ''}
+        ${barra(t.partes)}
+        <ul class="partes">${t.partes.map(pintarParte).join('')}</ul>
+        <footer>
+          <div class="footer-izq">
+            ${pr.completa ? '' : '<button class="btn-prim" data-act="completar">Completar todo</button>'}
             <button class="btn-link" data-act="editar">Editar</button>
             <button class="btn-link" data-act="duplicar">Duplicar</button>
             <button class="btn-link" data-act="historial">Historial</button>
+          </div>
+          <div class="footer-der">
             <button class="btn-link peligro" data-act="eliminar">Eliminar</button>
-          </footer>
-        </div>
-      </details>`;
-    }).join('');
+          </div>
+        </footer>
+      </div>
+    </details>`;
   }
 
-  // Recuerda qué tareas están abiertas (el evento toggle no burbujea: se escucha en captura)
-  cont.addEventListener('toggle', (e) => {
-    const d = e.target;
-    if (!d.matches?.('details.tarea-card')) return;
-    d.open ? abiertas.add(d.dataset.url) : abiertas.delete(d.dataset.url);
-  }, true);
-
-  // ---- Filtro por estado (no se guarda: al recargar vuelve a «Por revisar») ----
-  function marcarEstado(nuevo) {
-    estado = nuevo;
-    fEstado.querySelectorAll('[data-estado]').forEach((x) => {
-      const on = x.dataset.estado === estado;
-      x.classList.toggle('activo', on);
-      x.setAttribute('aria-checked', on);
-    });
-  }
-
-  fEstado.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-estado]');
-    if (!b) return;
-    marcarEstado(b.dataset.estado);
-    pintar();
+  const panel = crearPanelFiltros({
+    cont,
+    fEstado,
+    fTutelado,
+    estadoInicial: 'porRevisar',
+    filtrosEstado: {
+      porRevisar: (t) => t.partes.some((p) => p.estado === 'hecha'),
+      pendientes: (t) => t.partes.some((p) => p.estado === 'pendiente'),
+      devueltas: (t) => t.partes.some((p) => p.devuelta && p.estado === 'pendiente'),
+      completas: (t) => t.progreso.completa,
+      todas: () => true,
+    },
+    abiertas,
+    mensajeSinTareas: 'Todavía no has creado tareas para tus tutelados.',
+    ctaCrearHref: '/crear-tarea',
+    renderTarjeta,
   });
 
-  marcarEstado(estado);
+  async function cargar() {
+    if (!panel.getTareas().length) mostrarCargando(cont);
+    const data = await get('/api/tareas');
+    panel.setTareas(data.tareas || []);
+  }
 
   // ---- Revisar partes ----
   async function revisar(btn, accion) {
     const li = btn.closest('.parte');
     const comentario = li.querySelector('.com')?.value || '';
+    btn.disabled = true;
     const r = await post('/api/parte/revisar', { id: btn.dataset.id, accion, comentario });
     toast(r.ok ? 'Hecho' : r.mensaje, !r.ok);
-    if (r.ok) cargar();
+    if (r.ok) cargar(); else btn.disabled = false;
   }
 
   // ---- Editar ----
@@ -142,12 +134,13 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
 
   function filaParte(id = '', titulo = '') {
     return `<div class="np-row">
-      <input type="text" class="np-in" data-id="${id}" value="${esc(titulo)}" placeholder="Parte" aria-label="Parte">
-      <button type="button" class="btn-link" data-act="quitar-parte">Quitar</button></div>`;
+      <input type="text" class="np-in" data-id="${id}" value="${esc(titulo)}" placeholder="Nombre de la parte" aria-label="Parte">
+      <button type="button" class="btn-link peligro" data-act="quitar-parte">Quitar</button></div>`;
   }
 
   function abrirEditar(url) {
-    const t = tareas.find((x) => x.url === url);
+    const t = panel.getTareas().find((x) => x.url === url);
+    if (!t) return;
     formEditar.url.value = t.url;
     formEditar.titulo.value = t.titulo;
     formEditar.descripcion.value = t.descripcion || '';
@@ -206,12 +199,11 @@ import { esc, post, get, toast, fmtFecha, barra, insignia, abrirHistorial, activ
       if (!confirm('¿Eliminar esta tarea con sus partes y su historial?')) return;
       const r = await post('/api/tarea/eliminar', { url });
       toast(r.ok ? 'Tarea eliminada' : r.mensaje, !r.ok);
-      if (r.ok) cargar();
+      if (r.ok) { abiertas.delete(url); cargar(); }
     }
     if (act === 'add-parte-edit') listaPartes.insertAdjacentHTML('beforeend', filaParte());
     if (act === 'quitar-parte') b.closest('.np-row').remove();
   });
 
-  fTutelado.addEventListener('change', cargar);
   cargar();
 })();
