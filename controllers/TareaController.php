@@ -2,6 +2,7 @@
 
 namespace Controllers;
 
+use Model\Materia;
 use Model\Tarea;
 use Model\Parte;
 use Model\Tutelado;
@@ -89,8 +90,25 @@ class TareaController
         return $tarea;
     }
 
+    /** Valida la materia opcional elegida para un tutelado. Devuelve null si viene vacía. */
+    private static function validarMateriaOpcional(string $raw, int $tutorId, int $tuteladoId): ?int
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return null;
+        }
+        if (!ctype_digit($raw) || (int) $raw <= 0) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'La materia seleccionada no es válida.'], 400);
+        }
+        $materiaId = (int) $raw;
+        if (!Materia::puedeUsarEnTutelado($materiaId, $tutorId, $tuteladoId)) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'No tienes permiso para usar esa materia.'], 403);
+        }
+        return $materiaId;
+    }
+
     /** Convierte una tarea en el arreglo que consume el JavaScript. */
-    private static function aArreglo(Tarea $t, ?Tutelado $tutelado = null): array
+    private static function aArreglo(Tarea $t, ?Tutelado $tutelado = null, ?Materia $materia = null): array
     {
         $partes = $t->partes();
         $datos = [
@@ -99,6 +117,12 @@ class TareaController
             'descripcion' => $t->descripcion,
             'fecha_limite' => $t->fecha_limite,
             'tutelado_id' => (int) $t->tutelado_id,
+            'materia_id' => $t->materia_id ? (int) $t->materia_id : null,
+            'materia' => $materia ? [
+                'id' => (int) $materia->id,
+                'nombre' => $materia->nombre,
+                'color' => $materia->color,
+            ] : null,
             'vencida' => $t->vencida(),
             'progreso' => $t->progreso(),
             'partes' => array_map(fn($p) => [
@@ -126,6 +150,7 @@ class TareaController
         self::sesion();
         $yo = (int) $_SESSION['id'];
         $filtro = (int) self::texto('tutelado', $_GET);
+        $filtroMateria = self::texto('materia', $_GET);
         $tuteladosPorId = [];
 
         if ($_SESSION['rol'] === 'tutor') {
@@ -144,9 +169,18 @@ class TareaController
         // Las más nuevas primero (el id crece con cada tarea creada)
         usort($tareas, fn($a, $b) => (int) $b->id <=> (int) $a->id);
 
+        $materiasPorId = Materia::porIds(array_map(fn($t) => (int) ($t->materia_id ?? 0), $tareas));
+
         $salida = [];
         foreach ($tareas as $t) {
-            $item = self::aArreglo($t, $tuteladosPorId[(int) $t->tutelado_id] ?? null);
+            if ($filtroMateria === 'sin' && $t->materia_id) {
+                continue;
+            }
+            if ($filtroMateria !== '' && $filtroMateria !== 'sin' && (int) $t->materia_id !== (int) $filtroMateria) {
+                continue;
+            }
+            $materia = $t->materia_id ? ($materiasPorId[(int) $t->materia_id] ?? null) : null;
+            $item = self::aArreglo($t, $tuteladosPorId[(int) $t->tutelado_id] ?? null, $materia);
             if (!empty($_GET['porRevisar'])) {
                 $hay = array_filter($item['partes'], fn($p) => $p['estado'] === 'hecha');
                 if (!$hay) continue;
@@ -170,6 +204,7 @@ class TareaController
         $titulo = trim(self::texto('titulo', $_POST));
         $descripcion = trim(self::texto('descripcion', $_POST));
         $fecha = trim(self::texto('fecha_limite', $_POST));
+        $materiaId = self::validarMateriaOpcional(self::texto('materia_id', $_POST), (int) $_SESSION['id'], $tuteladoId);
         $partes = self::partesDeLista($_POST['partes'] ?? []);
 
         $error = self::errorDeCampos($titulo, $descripcion, $fecha, $partes);
@@ -181,6 +216,7 @@ class TareaController
         $tarea = new Tarea([
             'url' => Tarea::generarUrl(),
             'tutelado_id' => $tuteladoId,
+            'materia_id' => $materiaId,
             'creada_por' => $_SESSION['id'],
             'titulo' => $titulo,
             'descripcion' => $descripcion,
@@ -207,6 +243,11 @@ class TareaController
         $titulo = trim(self::texto('titulo', $_POST));
         $descripcion = trim(self::texto('descripcion', $_POST));
         $fecha = trim(self::texto('fecha_limite', $_POST));
+        $materiaId = self::validarMateriaOpcional(
+            self::texto('materia_id', $_POST),
+            (int) $_SESSION['id'],
+            (int) $tarea->tutelado_id
+        );
 
         // partes llega como JSON; se descartan los elementos que no sean {id, titulo} con titulo de texto
         $crudo = self::texto('partes', $_POST);
@@ -232,6 +273,7 @@ class TareaController
         $tarea->titulo = $titulo;
         $tarea->descripcion = $descripcion;
         $tarea->fecha_limite = $fecha !== '' ? $fecha : null;
+        $tarea->materia_id = $materiaId;
         $tarea->guardar();
 
         // Partes actuales de esta tarea, por id
@@ -306,6 +348,7 @@ class TareaController
             $copia = new Tarea([
                 'url' => Tarea::generarUrl(),
                 'tutelado_id' => $d,
+                'materia_id' => $original->materia_id,
                 'creada_por' => $_SESSION['id'],
                 'titulo' => $original->titulo,
                 'descripcion' => $original->descripcion,

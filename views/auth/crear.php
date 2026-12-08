@@ -5,7 +5,7 @@
 <div class="contenedor auth-pagina crear">
     <?php include_once __DIR__ . '/../templates/nombre-sitio.php'; ?>
     <div class="contenedor-sm auth-card">
-        <p class="descripcion-pagina">Crea tu cuenta en ClaudeTask</p>
+        <p class="descripcion-pagina">Crea tu cuenta en SchoolTask</p>
 
         <?php include_once __DIR__ . '/../templates/alertas.php'; ?>
 
@@ -13,7 +13,7 @@
             <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
             <!-- Nivel: se elige al crear la cuenta y no cambia después -->
             <fieldset class="campo niveles">
-                <legend>¿Cómo vas a usar ClaudeTask?</legend>
+                <legend>¿Cómo vas a usar SchoolTask?</legend>
                 <label class="nivel-opcion">
                     <input type="radio" name="nivel" value="tutoria" <?= $usuario->nivel === 'tutoria' ? 'checked' : '' ?>>
                     <span><strong>Tutoría</strong><small>Asigno tareas a mis tutelados y reviso su avance.</small></span>

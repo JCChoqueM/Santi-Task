@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/app.php';
 
 
 use Controllers\LoginController;
+use Controllers\MateriaController;
 use Controllers\TutorController;
 use Controllers\AlumnoController;
 use Controllers\PerfilController;
@@ -39,6 +40,7 @@ $router->get('/confirmar', [LoginController::class, 'confirmar']);
 $router->get('/dashboard', [TutorController::class, 'index']);
 $router->get('/crear-tarea', [TutorController::class, 'crear_tarea']);
 $router->get('/tutelados', [TutorController::class, 'tutelados']);
+$router->get('/materias', [MateriaController::class, 'index']);
 
 // Zona del tutelado
 $router->get('/mis-tareas', [AlumnoController::class, 'index']);
@@ -78,12 +80,20 @@ $router->post('/api/tarea/completar', [ParteController::class, 'completar_tarea'
 // API de tutelados y vínculos
 $router->post('/api/tutelado', [TutorController::class, 'crear_tutelado']);
 $router->post('/api/tutelado/password', [TutorController::class, 'reset_password']);
+$router->post('/api/tutelado/materias', [TutorController::class, 'actualizar_materias_tutelado']);
+$router->post('/api/tutelado/materia/quitar', [TutorController::class, 'quitar_materia_tutelado']);
 $router->post('/api/vinculo', [TutorController::class, 'vincular']);
 $router->post('/api/vinculo/eliminar', [TutorController::class, 'desvincular']);
 $router->post('/api/vinculo/responsable', [TutorController::class, 'proponer_responsable']);
 $router->post('/api/tutelado/eliminar', [TutorController::class, 'eliminar_tutelado']);
 $router->post('/api/invitacion/responder', [TutorController::class, 'responder_invitacion']);
 $router->post('/api/invitacion/cancelar', [TutorController::class, 'cancelar_invitacion']);
+
+// API de materias
+$router->get('/api/materias', [MateriaController::class, 'listar']);
+$router->post('/api/materia', [MateriaController::class, 'crear']);
+$router->post('/api/materia/actualizar', [MateriaController::class, 'actualizar']);
+$router->post('/api/materia/eliminar', [MateriaController::class, 'eliminar']);
 
 // Comprueba y valida las rutas, que existan y les asigna las funciones del Controlador
 $router->comprobarRutas();

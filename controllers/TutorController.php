@@ -3,6 +3,7 @@
 namespace Controllers;
 
 use Model\Invitacion;
+use Model\Materia;
 use Model\Tutelado;
 use Model\Tutor;
 use Model\Vinculo;
@@ -22,9 +23,12 @@ class TutorController
     {
         isAuth();
         isTutor();
+        $yo = (int) $_SESSION['id'];
         $router->render('tutor/index', [
             'titulo' => 'Tareas',
-            'tutelados' => Vinculo::tuteladosDe((int) $_SESSION['id']),
+            'tutelados' => Vinculo::tuteladosDe($yo),
+            'materiasFiltro' => Materia::filtroParaTutor($yo),
+            'todasMaterias' => Materia::disponiblesParaTutor($yo),
         ]);
     }
 
@@ -33,9 +37,20 @@ class TutorController
     {
         isAuth();
         isTutor();
+        $yo = (int) $_SESSION['id'];
+        $tutelados = Vinculo::tuteladosDe($yo);
+        $ids = array_map(fn($al) => (int) $al->id, $tutelados);
+        $mapa = Materia::mapaDeTutelados($ids);
+        $materiasPorTutelado = [];
+        foreach ($mapa as $tid => $listaMat) {
+            $materiasPorTutelado[$tid] = array_map(fn($m) => (int) $m->id, $listaMat);
+        }
+
         $router->render('tutor/nueva-tarea', [
             'titulo' => 'Nueva tarea',
-            'tutelados' => Vinculo::tuteladosDe((int) $_SESSION['id']),
+            'tutelados' => $tutelados,
+            'materias' => Materia::disponiblesParaTutor($yo),
+            'materiasPorTutelado' => $materiasPorTutelado,
         ]);
     }
 
@@ -45,12 +60,15 @@ class TutorController
         isAuth();
         isTutor();
         $yo = (int) $_SESSION['id'];
+        $tutelados = Vinculo::tuteladosDe($yo);
+        $materiasMapa = Materia::mapaDeTutelados(array_map(fn($al) => (int) $al->id, $tutelados));
         $lista = [];
-        foreach (Vinculo::tuteladosDe($yo) as $al) {
+        foreach ($tutelados as $al) {
             $tutores = Vinculo::tutoresDe((int) $al->id);
             $lista[] = [
                 'alumno' => $al,
                 'tutores' => $tutores,
+                'materias' => $materiasMapa[(int) $al->id] ?? [],
                 'soyResponsable' => (int) $al->creado_por === $yo,
                 'soyUnico' => count($tutores) === 1,
                 'pendientes' => Invitacion::deTutelado((int) $al->id),
@@ -60,6 +78,7 @@ class TutorController
             'titulo' => 'Tutelados',
             'lista' => $lista,
             'invitaciones' => Invitacion::recibidas($yo),
+            'todasMaterias' => Materia::disponiblesParaTutor($yo),
         ]);
     }
 
@@ -89,13 +108,63 @@ class TutorController
 
         $t->hashPassword();
         $r = $t->guardar();
-        Vinculo::crearVinculo((int) $_SESSION['id'], (int) $r['id']);
+        $nuevoId = (int) $r['id'];
+        Vinculo::crearVinculo((int) $_SESSION['id'], $nuevoId);
+
+        $materias = is_array($_POST['materias'] ?? null) ? $_POST['materias'] : [];
+        if ($materias) {
+            Materia::asignarATutelado($nuevoId, $materias, (int) $_SESSION['id']);
+        }
 
         responderJson([
             'tipo' => 'exito',
             'nombre' => $t->nombre,
             'alias' => $t->alias,
             'password' => $plano,
+        ]);
+    }
+
+    // POST /api/tutelado/materias
+    public static function actualizar_materias_tutelado()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        if (!Materia::esquemaListo()) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Falta ejecutar la migración de materias (bash docker/migrar-materias.sh).'], 503);
+        }
+
+        $al = self::alumnoDelTutor((int) self::texto('tutelado_id'));
+        $ids = is_array($_POST['materias'] ?? null) ? $_POST['materias'] : [];
+        $asignadas = Materia::asignarATutelado((int) $al->id, $ids, (int) $_SESSION['id']);
+
+        responderJson([
+            'tipo' => 'exito',
+            'mensaje' => 'Materias del tutelado actualizadas',
+            'materias' => array_map(fn($m) => $m->aArreglo(), $asignadas),
+        ]);
+    }
+
+    // POST /api/tutelado/materia/quitar
+    public static function quitar_materia_tutelado()
+    {
+        isTutor(true);
+        verificarCsrf(true);
+
+        if (!Materia::esquemaListo()) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Falta ejecutar la migración de materias (bash docker/migrar-materias.sh).'], 503);
+        }
+
+        $al = self::alumnoDelTutor((int) self::texto('tutelado_id'));
+        $materiaId = (int) self::texto('materia_id');
+        if ($materiaId <= 0) {
+            responderJson(['tipo' => 'error', 'mensaje' => 'Materia no válida.'], 400);
+        }
+        Materia::quitarDeTutelado((int) $al->id, $materiaId);
+
+        responderJson([
+            'tipo' => 'exito',
+            'mensaje' => 'Materia quitada del tutelado',
         ]);
     }
 

@@ -47,6 +47,15 @@
     <form id="form-editar" method="dialog" class="formulario">
         <input type="hidden" name="url">
         <div class="campo"><label for="ed-titulo">Título</label><input id="ed-titulo" type="text" name="titulo" required></div>
+        <div class="campo">
+            <label for="ed-materia">Materia</label>
+            <select id="ed-materia" name="materia_id">
+                <option value="">Sin materia (general)</option>
+                <?php foreach ($todasMaterias ?? [] as $m): ?>
+                    <option value="<?= (int) $m->id ?>"><?= s($m->nombre) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
         <div class="campo"><label for="ed-desc">Descripción</label><textarea id="ed-desc" name="descripcion" rows="3"></textarea></div>
         <div class="campo"><label for="ed-fecha">Fecha límite</label><input id="ed-fecha" type="date" name="fecha_limite"></div>
         <div class="campo">

@@ -10,7 +10,7 @@
 -- Las sentencias DDL de MySQL confirman solas: no hay ROLLBACK posible, de ahi el respaldo y las
 -- comprobaciones del paso 0, que abortan antes de tocar nada.
 
-USE claudetask;
+USE schooltask;
 
 DELIMITER //
 

@@ -48,6 +48,29 @@
                 <label for="password">Contraseña</label>
                 <input type="text" id="password" name="password" placeholder="Mínimo 6 caracteres">
             </div>
+            <?php if (!empty($todasMaterias)): ?>
+                <div class="campo">
+                    <details class="materias-crear-box">
+                        <summary>Materias que lleva (opcional)</summary>
+                        <div class="materias-acciones-rapidas">
+                            <button type="button" class="btn-sec btn-sm" data-preset-crear="primaria">Primaria Bolivia</button>
+                            <button type="button" class="btn-sec btn-sm" data-preset-crear="secundaria">Secundaria Bolivia</button>
+                            <button type="button" class="btn-link" data-preset-crear="ninguna">Limpiar</button>
+                        </div>
+                        <div class="lista-checks-materias">
+                            <?php foreach ($todasMaterias as $m): ?>
+                                <label class="check-materia" data-nivel="<?= s(mb_strtolower((string) $m->nivel_escolar)) ?>" data-base="<?= (int) $m->es_base ?>">
+                                    <input type="checkbox" name="materias[]" value="<?= (int) $m->id ?>">
+                                    <span class="materia-tag" data-color="<?= s($m->color) ?>">
+                                        <i class="materia-dot" aria-hidden="true"></i>
+                                        <span><?= s($m->nombre) ?></span>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
+                </div>
+            <?php endif; ?>
             <div id="msg" class="alerta" hidden></div>
             <input type="submit" class="boton" value="Crear tutelado">
         </form>
@@ -94,6 +117,9 @@
     <div id="lista-tutelados">
     <?php foreach ($lista as $fila):
         $al = $fila['alumno'];
+        $mats = $fila['materias'] ?? [];
+        $matIds = array_map(fn($m) => (int) $m->id, $mats);
+        $matNombres = array_map(fn($m) => $m->nombre, $mats);
         $ini = '';
         foreach (preg_split('/\s+/u', trim((string) $al->nombre), -1, PREG_SPLIT_NO_EMPTY) as $parte) {
             $ini .= mb_strtoupper(mb_substr($parte, 0, 1));
@@ -101,7 +127,12 @@
         }
         if ($ini === '') $ini = 'A';
     ?>
-        <article class="tarjeta tutelado-card" data-id="<?= (int) $al->id ?>" data-filtro="<?= s(mb_strtolower($al->nombre . ' ' . $al->alias . ' ' . ($al->curso ?? ''))) ?>">
+        <article
+            class="tarjeta tutelado-card"
+            data-id="<?= (int) $al->id ?>"
+            data-materias="<?= s(json_encode($matIds)) ?>"
+            data-filtro="<?= s(mb_strtolower($al->nombre . ' ' . $al->alias . ' ' . ($al->curso ?? '') . ' ' . implode(' ', $matNombres))) ?>"
+        >
             <header>
                 <div class="tutelado-head">
                     <span class="tutelado-avatar" aria-hidden="true"><?= s($ini) ?></span>
@@ -114,6 +145,24 @@
                     </div>
                 </div>
             </header>
+
+            <div class="tutelado-materias-cab">
+                <p class="etiqueta">Materias (<span class="n-mats"><?= count($mats) ?></span>)</p>
+                <button type="button" class="btn-link" data-act="gestionar-materias">+ Aumentar o quitar</button>
+            </div>
+            <div class="tutelado-materias-lista" data-lista-materias>
+                <?php if ($mats): ?>
+                    <?php foreach ($mats as $m): ?>
+                        <span class="materia-tag materia-removable" data-materia-id="<?= (int) $m->id ?>" data-color="<?= s($m->color) ?>">
+                            <i class="materia-dot" aria-hidden="true"></i>
+                            <span><?= s($m->nombre) ?></span>
+                            <button type="button" class="btn-quitar-mat" data-act="quitar-materia-tutelado" aria-label="Quitar <?= s($m->nombre) ?>" title="Quitar <?= s($m->nombre) ?>">&times;</button>
+                        </span>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <span class="nota-sin-materias">Sin materias asignadas todavía.</span>
+                <?php endif; ?>
+            </div>
 
             <p class="etiqueta">Tutores</p>
             <ul class="tutores">
@@ -233,6 +282,57 @@
         <div class="acciones-modal">
             <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
             <button type="submit" class="btn-prim">Enviar invitación</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Gestionar materias del tutelado -->
+<dialog id="dlg-materias-tutelado" class="modal-dialogo">
+    <div class="modal-cab">
+        <h3>Materias de <span id="mat-alumno"></span></h3>
+        <button type="button" class="btn-cerrar-modal" data-act="cerrar" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <form id="form-materias-tutelado" method="dialog" class="formulario">
+        <input type="hidden" name="tutelado_id">
+        <p class="modal-nota">Marca las materias que lleva este tutelado para identificar sus tareas más rápido.</p>
+
+        <div class="materias-modal-tools">
+            <div class="buscador-wrap">
+                <svg class="buscador-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <input type="search" id="f-modal-materias" placeholder="Buscar materia..." autocomplete="off">
+            </div>
+            <div class="materias-acciones-rapidas">
+                <button type="button" class="btn-sec btn-sm" data-preset-modal="primaria">Primaria Bolivia</button>
+                <button type="button" class="btn-sec btn-sm" data-preset-modal="secundaria">Secundaria Bolivia</button>
+                <button type="button" class="btn-sec btn-sm" data-preset-modal="todas">Todas</button>
+                <button type="button" class="btn-link" data-preset-modal="ninguna">Ninguna</button>
+            </div>
+        </div>
+
+        <div class="lista-checks-materias" id="modal-lista-materias">
+            <?php foreach ($todasMaterias as $m): ?>
+                <label
+                    class="check-materia"
+                    data-nombre="<?= s(mb_strtolower($m->nombre . ' ' . ($m->nivel_escolar ?? ''))) ?>"
+                    data-nivel="<?= s(mb_strtolower((string) $m->nivel_escolar)) ?>"
+                    data-base="<?= (int) $m->es_base ?>"
+                >
+                    <input type="checkbox" name="materias[]" value="<?= (int) $m->id ?>">
+                    <span class="materia-tag" data-color="<?= s($m->color) ?>">
+                        <i class="materia-dot" aria-hidden="true"></i>
+                        <span><?= s($m->nombre) ?></span>
+                    </span>
+                    <small class="mat-sub"><?= (int) $m->es_base === 1 ? s($m->nivel_escolar) : 'Extra' ?></small>
+                </label>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="acciones-modal">
+            <a href="/materias" class="btn-link">+ Crear materia extra</a>
+            <button type="button" class="btn-sec" data-act="cerrar">Cancelar</button>
+            <button type="submit" class="btn-prim">Guardar materias</button>
         </div>
     </form>
 </dialog>

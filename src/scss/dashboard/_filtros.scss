@@ -25,11 +25,18 @@
   grid-template-columns: 1fr;
   gap: 1.1rem;
 
-  &.con-tutelado {
+  &.con-tutelado,
+  &.con-materia {
     @include m.tablet {
-      grid-template-columns: minmax(22rem, 1.4fr) minmax(18rem, 1fr);
+      grid-template-columns: minmax(20rem, 1.4fr) minmax(17rem, 1fr);
       align-items: end;
       gap: 1.2rem;
+    }
+  }
+
+  &.con-tutelado.con-materia {
+    @include m.tablet {
+      grid-template-columns: minmax(18rem, 1.35fr) minmax(16rem, 1fr) minmax(16rem, 1fr);
     }
   }
 }

@@ -2,7 +2,7 @@
 @use 'base/variables' as v;
 
 .confirmar {
-  .claudetask {
+  .schooltask {
     @include m.textoDegradado(v.$indigo);
   }
   .acciones {

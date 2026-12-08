@@ -17,7 +17,7 @@ $mostrarCtaNueva = $rutaNueva !== '' && ($titulo ?? '') !== 'Nueva tarea';
         <button type="button" id="mobile-menu" class="icono-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <h1>ClaudeTask</h1>
+        <h1>SchoolTask</h1>
     </div>
     <?php if ($mostrarCtaNueva): ?>
         <a href="<?= $rutaNueva ?>" class="barra-mobile-cta" aria-label="Nueva tarea">

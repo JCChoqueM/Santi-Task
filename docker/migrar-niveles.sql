@@ -1,8 +1,8 @@
 -- Niveles de cuenta: agrega `tutores.nivel` y las tablas del nivel Personal.
--- Para bases que ya existian (una instalacion nueva ya lo trae en claudetask.sql y esquema.sql).
+-- Para bases que ya existian (una instalacion nueva ya lo trae en schooltask.sql y esquema.sql).
 -- Se puede ejecutar mas de una vez. Las cuentas existentes quedan como 'tutoria'.
 -- Uso:  bash docker/migrar-niveles.sh   (hace respaldo antes)
-USE claudetask;
+USE schooltask;
 
 -- 1) Columna nivel (MySQL 8 no tiene ADD COLUMN IF NOT EXISTS: se comprueba antes)
 SET @existe := (SELECT COUNT(*) FROM information_schema.COLUMNS

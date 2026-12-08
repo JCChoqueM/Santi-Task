@@ -1,5 +1,5 @@
 import {
-  esc, post, get, toast, barra, barraMini, chipFecha,
+  esc, post, get, toast, barra, barraMini, chipFecha, chipMateria,
   insignia, abrirHistorial, activarCierres,
 } from './modules/comun.js';
 import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
@@ -70,7 +70,7 @@ import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
       <summary class="cab">
         <div class="cab-titulo">
           <h4>${esc(t.titulo)}</h4>
-          <p class="meta">${etiquetaTutelado(t.tutelado)}${chipFecha(t)}${venc}</p>
+          <p class="meta">${etiquetaTutelado(t.tutelado)}${chipMateria(t.materia)}${chipFecha(t)}${venc}</p>
         </div>
         <div class="cab-estado">${barraMini(t.partes)}${rev}${estadoTxt}</div>
       </summary>
@@ -143,6 +143,9 @@ import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
     if (!t) return;
     formEditar.url.value = t.url;
     formEditar.titulo.value = t.titulo;
+    if (formEditar.materia_id) {
+      formEditar.materia_id.value = t.materia_id ? String(t.materia_id) : '';
+    }
     formEditar.descripcion.value = t.descripcion || '';
     formEditar.fecha_limite.value = t.fecha_limite || '';
     listaPartes.innerHTML = t.partes.map((p) => filaParte(p.id, p.titulo)).join('');

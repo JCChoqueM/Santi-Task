@@ -1,6 +1,6 @@
 {
-    "name": "tuusuario/claudetask-mvc",
-    "description": "ClaudeTask MVC, PHP 8, SASS",
+    "name": "tuusuario/schooltask-mvc",
+    "description": "SchoolTask MVC, PHP 8, SASS",
     "type": "project",
     "autoload": {
         "psr-4": {

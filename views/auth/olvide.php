@@ -1,7 +1,7 @@
 <div class="contenedor auth-pagina olvide">
     <?php include_once __DIR__ . '/../templates/nombre-sitio.php'; ?>
     <div class="contenedor-sm auth-card">
-        <p class="descripcion-pagina">Recupera tu acceso a ClaudeTask</p>
+        <p class="descripcion-pagina">Recupera tu acceso a SchoolTask</p>
         <?php include_once __DIR__ . '/../templates/alertas.php'; ?>
 
         <form action="/olvide" method="POST" class="formulario" novalidate>

@@ -30,7 +30,7 @@
 }
 
 .login {
-  .claudetask {
+  .schooltask {
     @include m.textoDegradado(v.$cyan);
   }
   input[type='submit'] {

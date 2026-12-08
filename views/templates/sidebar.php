@@ -12,7 +12,7 @@ $homeHref = $esTutorSidebar ? '/dashboard' : ($esPersonal ? '/personal' : '/mis-
             <span class="marca-logo" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
             </span>
-            <span class="marca-texto">ClaudeTask</span>
+            <span class="marca-texto">SchoolTask</span>
         </a>
         <div class="cerrar-menu">
             <button type="button" id="cerrar-menu" class="icono-btn" aria-label="Cerrar menú">
@@ -38,6 +38,10 @@ $homeHref = $esTutorSidebar ? '/dashboard' : ($esPersonal ? '/personal' : '/mis-
                     <span class="insignia-num" title="Invitaciones pendientes"><?= $invPendientes ?></span>
                 <?php endif; ?>
             </a>
+            <a class="<?= ($titulo === 'Materias') ? 'activo' : '' ?>" href="/materias">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span>Materias</span>
+            </a>
         <?php elseif ($esPersonal): ?>
             <a class="<?= ($titulo === 'Mis tareas') ? 'activo' : '' ?>" href="/personal">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -46,6 +50,10 @@ $homeHref = $esTutorSidebar ? '/dashboard' : ($esPersonal ? '/personal' : '/mis-
             <a class="<?= ($titulo === 'Nueva tarea') ? 'activo' : '' ?>" href="/personal/nueva">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
                 <span>Nueva tarea</span>
+            </a>
+            <a class="<?= ($titulo === 'Materias') ? 'activo' : '' ?>" href="/materias">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span>Materias</span>
             </a>
         <?php else: ?>
             <a class="<?= ($titulo === 'Mis tareas') ? 'activo' : '' ?>" href="/mis-tareas">

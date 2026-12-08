@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.46, for Linux (x86_64)
 --
--- Host: localhost    Database: claudetask
+-- Host: localhost    Database: schooltask
 -- ------------------------------------------------------
 -- Server version	8.0.46
 
@@ -115,13 +115,16 @@ CREATE TABLE `personal_tareas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `persona_id` int unsigned NOT NULL COMMENT 'cuenta (tutores.id) dueña de la tarea',
+  `materia_id` int unsigned DEFAULT NULL,
   `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `descripcion` text COLLATE utf8mb4_unicode_ci,
   `fecha_limite` date DEFAULT NULL COMMENT 'opcional',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_personal_url` (`url`),
   KEY `idx_persona` (`persona_id`),
-  CONSTRAINT `personal_tareas_ibfk_1` FOREIGN KEY (`persona_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
+  KEY `idx_personal_materia` (`materia_id`),
+  CONSTRAINT `personal_tareas_ibfk_1` FOREIGN KEY (`persona_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_personal_tarea_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -141,6 +144,38 @@ CREATE TABLE `personal_partes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
+-- Table structure for table `materias`
+--
+
+DROP TABLE IF EXISTS `tutelado_materias`;
+DROP TABLE IF EXISTS `materias`;
+CREATE TABLE `materias` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `tutor_id` int unsigned DEFAULT NULL COMMENT 'NULL = materia oficial de Bolivia; con id = materia extra del tutor',
+  `nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `campo` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nivel_escolar` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `color` char(7) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '#4f46e5',
+  `es_base` tinyint(1) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_materia_tutor` (`tutor_id`),
+  CONSTRAINT `fk_materia_tutor` FOREIGN KEY (`tutor_id`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Table structure for table `tutelado_materias`
+--
+
+CREATE TABLE `tutelado_materias` (
+  `tutelado_id` int unsigned NOT NULL,
+  `materia_id` int unsigned NOT NULL,
+  PRIMARY KEY (`tutelado_id`,`materia_id`),
+  KEY `idx_tm_materia` (`materia_id`),
+  CONSTRAINT `fk_tm_tutelado` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tm_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `tareas`
 --
 
@@ -151,6 +186,7 @@ CREATE TABLE `tareas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `url` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tutelado_id` int unsigned NOT NULL,
+  `materia_id` int unsigned DEFAULT NULL,
   `creada_por` int unsigned NOT NULL,
   `titulo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `descripcion` text COLLATE utf8mb4_unicode_ci,
@@ -158,9 +194,11 @@ CREATE TABLE `tareas` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_url` (`url`),
   KEY `idx_tutelado` (`tutelado_id`),
+  KEY `idx_tarea_materia` (`materia_id`),
   KEY `creada_por` (`creada_por`),
   CONSTRAINT `tareas_ibfk_1` FOREIGN KEY (`tutelado_id`) REFERENCES `tutelados` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `tareas_ibfk_2` FOREIGN KEY (`creada_por`) REFERENCES `tutores` (`id`) ON DELETE CASCADE
+  CONSTRAINT `tareas_ibfk_2` FOREIGN KEY (`creada_por`) REFERENCES `tutores` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tarea_materia` FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

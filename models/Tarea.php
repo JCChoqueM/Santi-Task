@@ -4,19 +4,29 @@ namespace Model;
 class Tarea extends ActiveRecord
 {
     protected static $tabla = 'tareas';
-    protected static $columnasDB = ['id', 'url', 'tutelado_id', 'creada_por', 'titulo', 'descripcion', 'fecha_limite'];
+    protected static $columnasDB = ['id', 'url', 'tutelado_id', 'materia_id', 'creada_por', 'titulo', 'descripcion', 'fecha_limite'];
 
-    public $id, $url, $tutelado_id, $creada_por, $titulo, $descripcion, $fecha_limite;
+    public $id, $url, $tutelado_id, $materia_id, $creada_por, $titulo, $descripcion, $fecha_limite;
 
     public function __construct($args = [])
     {
         $this->id = $args['id'] ?? null;
         $this->url = $args['url'] ?? '';
         $this->tutelado_id = $args['tutelado_id'] ?? '';
+        $this->materia_id = !empty($args['materia_id']) ? (int) $args['materia_id'] : null;
         $this->creada_por = $args['creada_por'] ?? '';
         $this->titulo = trim($args['titulo'] ?? '');
         $this->descripcion = trim($args['descripcion'] ?? '');
         $this->fecha_limite = ($args['fecha_limite'] ?? '') ?: null;
+    }
+
+    public function atributos()
+    {
+        $atributos = parent::atributos();
+        if (!Materia::columnaTareaLista()) {
+            unset($atributos['materia_id']);
+        }
+        return $atributos;
     }
 
     public function validar(): array

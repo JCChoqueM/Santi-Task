@@ -1,7 +1,7 @@
 {
-  "name": "claudetask",
+  "name": "schooltask",
   "version": "1.0.0",
-  "description": "ClaudeTask MVC",
+  "description": "SchoolTask MVC",
   "author": "Julio Cesar Choque Mamani",
   "main": "index.js",
   "type": "module",

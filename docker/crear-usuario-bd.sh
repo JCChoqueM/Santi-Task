@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pasa una instalacion que usa root a un usuario propio (solo SELECT, INSERT, UPDATE, DELETE sobre
-# claudetask) y cambia la contrasena de root. Las contrasenas nuevas son aleatorias y se guardan en .env.
+# schooltask) y cambia la contrasena de root. Las contrasenas nuevas son aleatorias y se guardan en .env.
 # Uso, desde cualquier carpeta:  bash docker/crear-usuario-bd.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 [ -f .env ] || { echo ".env no encontrado" >&2; exit 1; }
 leer() { grep -a -E "^$1=" .env | head -1 | cut -d= -f2-; }
 
-CONT=claudetask_mysql
+CONT=schooltask_mysql
 USER_ACTUAL=$(leer DB_USER)
 ROOT_ACTUAL=$(leer DB_PASS)
 if [ "$USER_ACTUAL" != "root" ]; then
@@ -17,7 +17,7 @@ if [ "$USER_ACTUAL" != "root" ]; then
 fi
 
 aleatoria() { head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
-NUEVO_USER=claudetask_app
+NUEVO_USER=schooltask_app
 DBP=$(aleatoria)
 ROOTP=$(aleatoria)
 mysql_root() { docker exec -e MYSQL_PWD="$1" "$CONT" mysql -uroot -N -e "$2"; }
@@ -25,9 +25,9 @@ mysql_root() { docker exec -e MYSQL_PWD="$1" "$CONT" mysql -uroot -N -e "$2"; }
 echo "1) Comprobando la contrasena actual de root..."
 mysql_root "$ROOT_ACTUAL" "SELECT 1" >/dev/null
 
-echo "2) Creando $NUEVO_USER con permisos solo de datos sobre claudetask..."
-mysql_root "$ROOT_ACTUAL" "CREATE USER IF NOT EXISTS '$NUEVO_USER'@'%' IDENTIFIED BY '$DBP'; ALTER USER '$NUEVO_USER'@'%' IDENTIFIED BY '$DBP'; GRANT SELECT, INSERT, UPDATE, DELETE ON claudetask.* TO '$NUEVO_USER'@'%';"
-docker exec -e MYSQL_PWD="$DBP" "$CONT" mysql -u"$NUEVO_USER" claudetask -N -e "SELECT 1" >/dev/null
+echo "2) Creando $NUEVO_USER con permisos solo de datos sobre schooltask..."
+mysql_root "$ROOT_ACTUAL" "CREATE USER IF NOT EXISTS '$NUEVO_USER'@'%' IDENTIFIED BY '$DBP'; ALTER USER '$NUEVO_USER'@'%' IDENTIFIED BY '$DBP'; GRANT SELECT, INSERT, UPDATE, DELETE ON schooltask.* TO '$NUEVO_USER'@'%';"
+docker exec -e MYSQL_PWD="$DBP" "$CONT" mysql -u"$NUEVO_USER" schooltask -N -e "SELECT 1" >/dev/null
 
 echo "3) Guardando las claves en .env (copia del anterior en ../env.copia.<fecha>)..."
 cp .env "../env.copia.$(date +%Y%m%d-%H%M%S)"
@@ -50,6 +50,6 @@ for i in $(seq 1 40); do
 done
 docker exec -e MYSQL_PWD="$ROOTP" "$CONT" mysqladmin -uroot ping >/dev/null
 
-echo "6) Reiniciando claudetask_php..."
-docker restart claudetask_php >/dev/null
-echo "Listo. DB_USER=$NUEVO_USER. Las claves nuevas estan solo en .env. Relanza Vite: docker exec -it claudetask_php npm run dev"
+echo "6) Reiniciando schooltask_php..."
+docker restart schooltask_php >/dev/null
+echo "Listo. DB_USER=$NUEVO_USER. Las claves nuevas estan solo en .env. Relanza Vite: docker exec -it schooltask_php npm run dev"

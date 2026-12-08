@@ -1,12 +1,12 @@
 #!/bin/bash
-# Restaura un respaldo hecho con docker/respaldo.sh. REEMPLAZA las tablas actuales de claudetask.
-# Uso:  bash docker/restaurar.sh respaldos/claudetask-AAAAMMDD-HHMMSS.sql
+# Restaura un respaldo hecho con docker/respaldo.sh. REEMPLAZA las tablas actuales de schooltask.
+# Uso:  bash docker/restaurar.sh respaldos/schooltask-AAAAMMDD-HHMMSS.sql
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ARCHIVO=${1:?Uso: bash docker/restaurar.sh respaldos/claudetask-AAAAMMDD-HHMMSS.sql}
+ARCHIVO=${1:?Uso: bash docker/restaurar.sh respaldos/schooltask-AAAAMMDD-HHMMSS.sql}
 [ -s "$ARCHIVO" ] || { echo "No existe o esta vacio: $ARCHIVO" >&2; exit 1; }
-CONT=${CONTENEDOR:-claudetask_mysql}
+CONT=${CONTENEDOR:-schooltask_mysql}
 if [ -n "${ROOT_PASS:-}" ]; then
   ROOTP=$ROOT_PASS
 else
@@ -15,7 +15,7 @@ else
 fi
 [ -n "$ROOTP" ] || { echo "Falta MYSQL_ROOT_PASSWORD en .env" >&2; exit 1; }
 
-echo "Esto reemplaza los datos actuales de claudetask en $CONT por los de $ARCHIVO."
+echo "Esto reemplaza los datos actuales de schooltask en $CONT por los de $ARCHIVO."
 printf 'Escribe si para continuar: '
 read -r RESPUESTA
 [ "$RESPUESTA" = "si" ] || { echo "Cancelado."; exit 1; }

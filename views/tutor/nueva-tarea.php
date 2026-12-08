@@ -13,8 +13,18 @@
             </div>
         </div>
     <?php else: ?>
+    <?php
+    $materiasJson = array_map(fn($m) => $m->aArreglo(), $materias ?? []);
+    $mapaJson = $materiasPorTutelado ?? [];
+    ?>
     <div class="card-form">
-        <form id="form-tarea" class="formulario" novalidate>
+        <form
+            id="form-tarea"
+            class="formulario"
+            data-materias="<?= s(json_encode($materiasJson, JSON_UNESCAPED_UNICODE)) ?>"
+            data-por-tutelado="<?= s(json_encode($mapaJson)) ?>"
+            novalidate
+        >
             <div class="campo">
                 <label for="tutelado_id">Para</label>
                 <select id="tutelado_id" name="tutelado_id" required>
@@ -22,6 +32,17 @@
                         <option value="<?= (int) $al->id ?>"><?= s($al->nombre) ?> (<?= s($al->alias) ?>)<?= $al->curso ? ' · ' . s($al->curso) : '' ?></option>
                     <?php endforeach; ?>
                 </select>
+            </div>
+            <div class="campo">
+                <label for="materia_id">Materia <span class="label-opc">(opcional)</span></label>
+                <div id="materia-chips-rapidos" class="materia-chips-rapidos" role="group" aria-label="Selección rápida de materia del tutelado"></div>
+                <select id="materia_id" name="materia_id">
+                    <option value="">Sin materia (general)</option>
+                    <?php foreach ($materiasJson as $m): ?>
+                        <option value="<?= (int) $m['id'] ?>"><?= s($m['nombre']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="nota" id="materia-ayuda"></small>
             </div>
             <div class="campo">
                 <label for="titulo">Título</label>

@@ -2,6 +2,7 @@
 
 namespace Controllers;
 
+use Model\Materia;
 use Model\PersonalParte;
 use Model\PersonalTarea;
 use MVC\Router;
@@ -84,7 +85,10 @@ class PersonalController
     {
         isAuth();
         isPersonal();
-        $router->render('personal/index', ['titulo' => 'Mis tareas']);
+        $router->render('personal/index', [
+            'titulo' => 'Mis tareas',
+            'materiasFiltro' => Materia::filtroParaPersonal((int) $_SESSION['id']),
+        ]);
     }
 
     // GET /personal/nueva
@@ -92,7 +96,10 @@ class PersonalController
     {
         isAuth();
         isPersonal();
-        $router->render('personal/nueva', ['titulo' => 'Nueva tarea']);
+        $router->render('personal/nueva', [
+            'titulo' => 'Nueva tarea',
+            'materias' => Materia::disponiblesParaTutor((int) $_SESSION['id']),
+        ]);
     }
 
     // GET /api/personal/tareas
@@ -103,22 +110,33 @@ class PersonalController
         // Las más nuevas primero (el id crece con cada tarea creada)
         usort($tareas, fn($a, $b) => (int) $b->id <=> (int) $a->id);
 
-        responderJson(['tareas' => array_map(fn(PersonalTarea $t) => [
-            'url' => $t->url,
-            'titulo' => $t->titulo,
-            'descripcion' => $t->descripcion,
-            'fecha_limite' => $t->fecha_limite,
-            'vencida' => $t->vencida(),
-            'progreso' => $t->progreso(),
-            'partes' => array_map(fn($p) => [
-                'id' => (int) $p->id,
-                'titulo' => $p->titulo,
-                'estado' => $p->estado,
-            ], $t->partes()),
-        ], $tareas)]);
+        $materiasPorId = Materia::porIds(array_map(fn($t) => (int) ($t->materia_id ?? 0), $tareas));
+
+        responderJson(['tareas' => array_map(function (PersonalTarea $t) use ($materiasPorId) {
+            $materia = $t->materia_id ? ($materiasPorId[(int) $t->materia_id] ?? null) : null;
+            return [
+                'url' => $t->url,
+                'titulo' => $t->titulo,
+                'descripcion' => $t->descripcion,
+                'fecha_limite' => $t->fecha_limite,
+                'materia_id' => $t->materia_id ? (int) $t->materia_id : null,
+                'materia' => $materia ? [
+                    'id' => (int) $materia->id,
+                    'nombre' => $materia->nombre,
+                    'color' => $materia->color,
+                ] : null,
+                'vencida' => $t->vencida(),
+                'progreso' => $t->progreso(),
+                'partes' => array_map(fn($p) => [
+                    'id' => (int) $p->id,
+                    'titulo' => $p->titulo,
+                    'estado' => $p->estado,
+                ], $t->partes()),
+            ];
+        }, $tareas)]);
     }
 
-    // POST /api/personal/tarea   titulo, descripcion, fecha_limite (opcional), partes[]
+    // POST /api/personal/tarea   titulo, descripcion, fecha_limite (opcional), materia_id (opcional), partes[]
     public static function crear()
     {
         isPersonal(true);
@@ -127,6 +145,17 @@ class PersonalController
         $titulo = trim(self::texto('titulo', $_POST));
         $descripcion = trim(self::texto('descripcion', $_POST));
         $fecha = trim(self::texto('fecha_limite', $_POST));
+        $materiaRaw = trim(self::texto('materia_id', $_POST));
+        $materiaId = null;
+        if ($materiaRaw !== '') {
+            if (!ctype_digit($materiaRaw) || (int) $materiaRaw <= 0) {
+                responderJson(['tipo' => 'error', 'mensaje' => 'La materia seleccionada no es válida.'], 400);
+            }
+            $materiaId = (int) $materiaRaw;
+            if (!Materia::puedeUsarEnPersonal($materiaId, (int) $_SESSION['id'])) {
+                responderJson(['tipo' => 'error', 'mensaje' => 'No tienes permiso para usar esa materia.'], 403);
+            }
+        }
         $partes = self::partesDeLista($_POST['partes'] ?? []);
 
         $error = self::errorDeCampos($titulo, $descripcion, $fecha, $partes);
@@ -137,6 +166,7 @@ class PersonalController
         $tarea = new PersonalTarea([
             'url' => PersonalTarea::generarUrl(),
             'persona_id' => (int) $_SESSION['id'],
+            'materia_id' => $materiaId,
             'titulo' => $titulo,
             'descripcion' => $descripcion,
             'fecha_limite' => $fecha,

@@ -1,5 +1,5 @@
 import {
-  esc, post, get, toast, barra, barraMini, chipFecha,
+  esc, post, get, toast, barra, barraMini, chipFecha, chipMateria,
   insignia, activarCierres,
 } from './modules/comun.js';
 import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
@@ -35,7 +35,7 @@ import { crearPanelFiltros, mostrarCargando } from './modules/panel-tareas.js';
       <summary class="cab">
         <div class="cab-titulo">
           <h4>${esc(t.titulo)}</h4>
-          <p class="meta">${chipFecha(t)}${t.vencida ? '<span class="venc">Vencida</span>' : ''}</p>
+          <p class="meta">${chipMateria(t.materia)}${chipFecha(t)}${t.vencida ? '<span class="venc">Vencida</span>' : ''}</p>
         </div>
         <div class="cab-estado">${barraMini(t.partes)}${resumen}</div>
       </summary>

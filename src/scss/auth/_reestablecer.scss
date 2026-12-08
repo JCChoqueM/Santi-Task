@@ -2,7 +2,7 @@
 @use 'base/variables' as v;
 
 .reestablecer {
-  .claudetask {
+  .schooltask {
     @include m.textoDegradado(v.$azul);
   }
   input[type='submit'] {

@@ -2,7 +2,7 @@
 @use 'base/variables' as v;
 
 .olvide {
-  .claudetask {
+  .schooltask {
     @include m.textoDegradado(v.$rosa);
   }
   input[type='submit'] {

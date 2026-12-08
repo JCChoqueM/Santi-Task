@@ -1,6 +1,6 @@
 -- Crea la tabla `invitaciones`: vinculos y traspasos de "responsable" que el otro tutor debe aceptar.
 -- Para bases que ya existian (una instalacion nueva ya la trae en esquema.sql). Se puede ejecutar mas de una vez.
--- Uso:  docker exec -i -e MYSQL_PWD="$ROOTP" claudetask_mysql mysql -uroot claudetask < docker/migrar-invitaciones.sql
+-- Uso:  docker exec -i -e MYSQL_PWD="$ROOTP" schooltask_mysql mysql -uroot schooltask < docker/migrar-invitaciones.sql
 CREATE TABLE IF NOT EXISTS `invitaciones` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `tutelado_id` int unsigned NOT NULL,

@@ -1,4 +1,4 @@
-import { post, toast, activarCierres } from './modules/comun.js';
+import { esc, post, toast, activarCierres, aplicarColoresMateria } from './modules/comun.js';
 
 (function () {
   const form = document.querySelector('#form-tutelado');
@@ -11,10 +11,72 @@ import { post, toast, activarCierres } from './modules/comun.js';
   const formReset = document.querySelector('#form-reset');
   const dlgVincular = document.querySelector('#dlg-vincular');
   const formVincular = document.querySelector('#form-vincular');
+  const dlgMaterias = document.querySelector('#dlg-materias-tutelado');
+  const formMaterias = document.querySelector('#form-materias-tutelado');
+  const fModalMaterias = document.querySelector('#f-modal-materias');
   const fTutelados = document.querySelector('#f-tutelados');
   const sinMatch = document.querySelector('#tutelados-sin-match');
 
   activarCierres();
+  aplicarColoresMateria(document);
+
+  function aplicarPreset(contenedor, preset) {
+    if (!contenedor) return;
+    contenedor.querySelectorAll('.check-materia').forEach((lbl) => {
+      const cb = lbl.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      const niv = (lbl.dataset.nivel || '').toLowerCase();
+      const esBase = lbl.dataset.base === '1';
+      if (preset === 'todas') cb.checked = true;
+      else if (preset === 'ninguna') cb.checked = false;
+      else if (preset === 'primaria') cb.checked = esBase && niv.includes('primaria');
+      else if (preset === 'secundaria') cb.checked = esBase && niv.includes('secundaria');
+    });
+  }
+
+  function renderMateriasEnTarjeta(tarjeta, materias) {
+    const lista = tarjeta.querySelector('[data-lista-materias]');
+    const nSpan = tarjeta.querySelector('.n-mats');
+    const ids = (materias || []).map((m) => Number(m.id));
+    tarjeta.dataset.materias = JSON.stringify(ids);
+    if (nSpan) nSpan.textContent = String(ids.length);
+    if (!lista) return;
+
+    if (!materias || !materias.length) {
+      lista.innerHTML = '<span class="nota-sin-materias">Sin materias asignadas todavía.</span>';
+      return;
+    }
+    lista.innerHTML = materias.map((m) => `
+      <span class="materia-tag materia-removable" data-materia-id="${Number(m.id)}" data-color="${esc(m.color)}">
+        <i class="materia-dot" aria-hidden="true"></i>
+        <span>${esc(m.nombre)}</span>
+        <button type="button" class="btn-quitar-mat" data-act="quitar-materia-tutelado" aria-label="Quitar ${esc(m.nombre)}" title="Quitar ${esc(m.nombre)}">&times;</button>
+      </span>
+    `).join('');
+    aplicarColoresMateria(lista);
+  }
+
+  document.addEventListener('click', (e) => {
+    const pCrear = e.target.closest('[data-preset-crear]');
+    if (pCrear) {
+      aplicarPreset(form, pCrear.dataset.presetCrear);
+      return;
+    }
+    const pModal = e.target.closest('[data-preset-modal]');
+    if (pModal) {
+      aplicarPreset(formMaterias, pModal.dataset.presetModal);
+    }
+  });
+
+  if (fModalMaterias && formMaterias) {
+    fModalMaterias.addEventListener('input', () => {
+      const q = fModalMaterias.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      formMaterias.querySelectorAll('.check-materia').forEach((lbl) => {
+        const txt = (lbl.dataset.nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        lbl.hidden = Boolean(q && !txt.includes(q));
+      });
+    });
+  }
 
   // Muestra el resultado y recarga para ver la lista al día
   const listo = (r) => {
@@ -97,6 +159,54 @@ import { post, toast, activarCierres } from './modules/comun.js';
       dlgVincular.showModal();
       return;
     }
+    if (b.dataset.act === 'gestionar-materias' && dlgMaterias && formMaterias) {
+      formMaterias.reset();
+      if (fModalMaterias) {
+        fModalMaterias.value = '';
+        formMaterias.querySelectorAll('.check-materia').forEach((lbl) => { lbl.hidden = false; });
+      }
+      formMaterias.tutelado_id.value = id;
+      document.querySelector('#mat-alumno').textContent = nombreAlumno;
+      let actuales = [];
+      try {
+        actuales = JSON.parse(tarjeta?.dataset.materias || '[]').map(Number);
+      } catch {
+        actuales = [];
+      }
+      const setActual = new Set(actuales);
+      formMaterias.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = setActual.has(Number(cb.value));
+      });
+      dlgMaterias.showModal();
+      return;
+    }
+    if (b.dataset.act === 'quitar-materia-tutelado') {
+      const tag = b.closest('[data-materia-id]');
+      const materiaId = Number(tag?.dataset.materiaId || 0);
+      if (!id || !materiaId) return;
+      b.disabled = true;
+      const r = await post('/api/tutelado/materia/quitar', { tutelado_id: id, materia_id: materiaId });
+      toast(r.mensaje, !r.ok);
+      if (r.ok) {
+        tag.remove();
+        let actuales = [];
+        try {
+          actuales = JSON.parse(tarjeta.dataset.materias || '[]').map(Number).filter((x) => x !== materiaId);
+        } catch {
+          actuales = [];
+        }
+        tarjeta.dataset.materias = JSON.stringify(actuales);
+        const nSpan = tarjeta.querySelector('.n-mats');
+        if (nSpan) nSpan.textContent = String(actuales.length);
+        const lista = tarjeta.querySelector('[data-lista-materias]');
+        if (lista && !actuales.length) {
+          lista.innerHTML = '<span class="nota-sin-materias">Sin materias asignadas todavía.</span>';
+        }
+      } else {
+        b.disabled = false;
+      }
+      return;
+    }
 
     const tutorId = b.closest('[data-tutor]')?.dataset.tutor;
     const nombre = b.closest('[data-tutor]')?.dataset.nombre;
@@ -158,5 +268,19 @@ import { post, toast, activarCierres } from './modules/comun.js';
     datos.set('salir', '1');
     dlgRelevo.close();
     listo(await post('/api/vinculo/responsable', datos));
+  });
+
+  formMaterias?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(formMaterias);
+    const tid = fd.get('tutelado_id');
+    const r = await post('/api/tutelado/materias', fd);
+    toast(r.mensaje, !r.ok);
+    if (!r.ok) return;
+    const tarjeta = document.querySelector(`.tutelado-card[data-id="${tid}"]`);
+    if (tarjeta) {
+      renderMateriasEnTarjeta(tarjeta, r.materias || []);
+    }
+    dlgMaterias.close();
   });
 })();

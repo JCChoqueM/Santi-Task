@@ -2,6 +2,7 @@
 
 namespace Controllers;
 
+use Model\Materia;
 use MVC\Router;
 
 class AlumnoController
@@ -11,6 +12,9 @@ class AlumnoController
     {
         isAuth();
         isTutelado();
-        $router->render('alumno/index', ['titulo' => 'Mis tareas']);
+        $router->render('alumno/index', [
+            'titulo' => 'Mis tareas',
+            'materiasFiltro' => Materia::filtroParaTutelado((int) $_SESSION['id']),
+        ]);
     }
 }

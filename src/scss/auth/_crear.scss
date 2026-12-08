@@ -2,7 +2,7 @@
 @use 'base/variables' as v;
 
 .crear {
-  .claudetask {
+  .schooltask {
     @include m.textoDegradado(v.$morado);
   }
   input[type='submit'] {

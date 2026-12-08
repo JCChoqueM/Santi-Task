@@ -1,4 +1,4 @@
-import { esc } from './comun.js';
+import { esc, aplicarColoresMateria } from './comun.js';
 
 /** Normaliza texto para búsquedas sin distinguir mayúsculas ni tildes. */
 function normalizar(texto) {
@@ -13,6 +13,7 @@ function textoBuscable(t) {
   return normalizar([
     t.titulo,
     t.descripcion,
+    t.materia?.nombre,
     t.tutelado?.nombre,
     t.tutelado?.alias,
     t.tutelado?.curso,
@@ -78,10 +79,18 @@ export function crearPanelFiltros({
 }) {
   const fBuscar = document.querySelector('#f-buscar');
   const fLimpiarBusq = document.querySelector('#f-buscar-limpiar');
+  const fMateria = document.querySelector('#f-materia');
   const fEstadoAyuda = document.querySelector('#f-estado-ayuda');
   const fResumen = document.querySelector('#f-resumen');
   const fLimpiar = document.querySelector('#f-limpiar');
   const btnExpandir = document.querySelector('#btn-expandir-todo');
+
+  const params = new URLSearchParams(window.location.search);
+  const paramMateria = params.get('materia');
+  if (fMateria && paramMateria && [...fMateria.options].some((o) => o.value === paramMateria)) {
+    fMateria.value = paramMateria;
+    if (filtrosEstado.todas) estadoInicial = 'todas';
+  }
 
   let estado = estadoInicial;
   let busqueda = '';
@@ -114,7 +123,8 @@ export function crearPanelFiltros({
 
   function actualizarBarraResultados(totalBase, visibles) {
     const hayTutelado = Boolean(fTutelado && fTutelado.value !== '');
-    const hayFiltros = Boolean(busqueda.trim() || hayTutelado || estado !== estadoInicial);
+    const hayMateria = Boolean(fMateria && fMateria.value !== '');
+    const hayFiltros = Boolean(busqueda.trim() || hayTutelado || hayMateria || estado !== estadoInicial);
 
     if (fResumen) {
       const n = visibles.length;
@@ -143,9 +153,12 @@ export function crearPanelFiltros({
   function pintar() {
     const tokens = normalizar(busqueda.trim()).split(/\s+/).filter(Boolean);
     const tuteladoId = fTutelado ? fTutelado.value : '';
+    const materiaId = fMateria ? fMateria.value : '';
 
     const base = todas.filter((t) => {
       if (tuteladoId && String(t.tutelado_id ?? t.tutelado?.id ?? '') !== tuteladoId) return false;
+      if (materiaId === 'sin' && t.materia_id) return false;
+      if (materiaId && materiaId !== 'sin' && String(t.materia_id ?? '') !== materiaId) return false;
       if (!coincideBusqueda(indiceBusqueda.get(t) ?? textoBuscable(t), tokens)) return false;
       return true;
     });
@@ -157,7 +170,7 @@ export function crearPanelFiltros({
     visiblesActuales = visibles;
     baseActualLength = base.length;
 
-    const hayFiltros = Boolean(tokens.length || tuteladoId || estado !== estadoInicial);
+    const hayFiltros = Boolean(tokens.length || tuteladoId || materiaId || estado !== estadoInicial);
     actualizarBarraResultados(baseActualLength, visibles);
 
     if (!visibles.length) {
@@ -171,6 +184,7 @@ export function crearPanelFiltros({
     }
 
     cont.innerHTML = visibles.map(renderTarjeta).join('');
+    aplicarColoresMateria(cont);
   }
 
   function limpiarFiltros() {
@@ -178,6 +192,7 @@ export function crearPanelFiltros({
     if (fBuscar) fBuscar.value = '';
     if (fLimpiarBusq) fLimpiarBusq.hidden = true;
     if (fTutelado) fTutelado.value = '';
+    if (fMateria) fMateria.value = '';
     marcarEstado(estadoInicial);
     pintar();
   }
@@ -221,6 +236,10 @@ export function crearPanelFiltros({
 
   if (fTutelado) {
     fTutelado.addEventListener('change', pintar);
+  }
+
+  if (fMateria) {
+    fMateria.addEventListener('change', pintar);
   }
 
   if (fLimpiar) {

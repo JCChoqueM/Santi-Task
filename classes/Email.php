@@ -23,7 +23,7 @@ class Email
         $enlace = $this->escapar($this->enlace('confirmar'));
 
         $contenido = '<html>';
-        $contenido .= "<p><strong>Hola {$nombre}</strong> Has creado tu cuenta en ClaudeTask.com, solo debes confirmarla en el siguiente enlace</p>";
+        $contenido .= "<p><strong>Hola {$nombre}</strong> Has creado tu cuenta en SchoolTask.com, solo debes confirmarla en el siguiente enlace</p>";
         $contenido .= "<p>Presiona aquí: <a href=\"{$enlace}\">Confirmar Cuenta</a></p>";
         $contenido .= '<p>Si tú no creaste esta cuenta, puedes ignorar el mensaje</p>';
         $contenido .= '</html>';
@@ -68,7 +68,7 @@ class Email
             $mail->Timeout = 10;
             $mail->CharSet = 'UTF-8';
 
-            $mail->setFrom($_ENV['MAIL_FROM'] ?? 'cuentas@claudetask.com', 'ClaudeTask');
+            $mail->setFrom($_ENV['MAIL_FROM'] ?? 'cuentas@schooltask.com', 'SchoolTask');
             // Al correo del propio usuario (ya validado al registrarse)
             $mail->addAddress((string) $this->email, (string) $this->nombre);
             $mail->Subject = $asunto;

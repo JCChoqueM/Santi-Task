@@ -1,4 +1,4 @@
-# Plan: niveles Tutoría y Personal (y Docencia más adelante) en ClaudeTask
+# Plan: niveles Tutoría y Personal (y Docencia más adelante) en SchoolTask
 
 Documento para continuar el trabajo en otro chat. Contiene el contexto del proyecto, las decisiones ya tomadas, el diseño de tablas, el orden de trabajo y lo que falta decidir.
 
@@ -8,7 +8,7 @@ Fecha del plan: 2026-12-07.
 
 ## 1. Contexto del proyecto
 
-ClaudeTask es una aplicación web en PHP 8 (MVC propio con ActiveRecord), MySQL 8, Docker y Vite/SCSS, basada en UpTask. Hoy sirve para que un **tutor** asigne tareas a sus **tutelados**, divididas en partes; el alumno marca cada parte como hecha y el tutor la aprueba o la devuelve con un comentario.
+SchoolTask es una aplicación web en PHP 8 (MVC propio con ActiveRecord), MySQL 8, Docker y Vite/SCSS, basada en UpTask. Hoy sirve para que un **tutor** asigne tareas a sus **tutelados**, divididas en partes; el alumno marca cada parte como hecha y el tutor la aprueba o la devuelve con un comentario.
 
 Estado actual del código (relevante para este plan):
 
@@ -78,7 +78,7 @@ Convención: `int unsigned`, `utf8mb4_unicode_ci`, `ENGINE=InnoDB`, claves forá
 1. `tutores.nivel`
 2. `personal_tareas` → `personal_partes`
 
-Todo en un solo script `docker/migrar-niveles.sql` (con `CREATE TABLE IF NOT EXISTS` y `ALTER` protegido para poder repetirse), más su `.sh` con respaldo previo, y la misma estructura copiada en `claudetask.sql` y `esquema.sql` para instalaciones nuevas. Dar al usuario `claudetask_app` permisos de datos sobre las tablas nuevas.
+Todo en un solo script `docker/migrar-niveles.sql` (con `CREATE TABLE IF NOT EXISTS` y `ALTER` protegido para poder repetirse), más su `.sh` con respaldo previo, y la misma estructura copiada en `schooltask.sql` y `esquema.sql` para instalaciones nuevas. Dar al usuario `schooltask_app` permisos de datos sobre las tablas nuevas.
 
 ---
 
@@ -105,7 +105,7 @@ Tres etapas, cada una completa y probada antes de pasar a la siguiente, y un cie
 
 **Etapa 2: Base y cuentas**
 - Script `migrar-niveles.sql` con `tutores.nivel` y las tablas `personal_*` (orden de la sección 4.3).
-- Actualizar `claudetask.sql` y `esquema.sql`.
+- Actualizar `schooltask.sql` y `esquema.sql`.
 - Registro (`views/auth/crear.php` y `LoginController::crear`) con selector: Tutoría, Personal y Docencia deshabilitada con «Próximamente». Validar el valor en el servidor.
 - Login: guardar `nivel` en la sesión.
 - Menú (`views/templates/sidebar.php`) según el nivel.

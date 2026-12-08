@@ -1,6 +1,6 @@
 #!/bin/bash
-# Crea el usuario de la aplicacion (DB_USER/DB_PASS) con permisos solo de datos sobre claudetask.
-# Lo ejecuta la imagen de MySQL una sola vez, al crear el volumen vacio (despues de 01-claudetask.sql).
+# Crea el usuario de la aplicacion (DB_USER/DB_PASS) con permisos solo de datos sobre schooltask.
+# Lo ejecuta la imagen de MySQL una sola vez, al crear el volumen vacio (despues de 01-schooltask.sql).
 set -euo pipefail
 
 : "${DB_USER:?Falta DB_USER}"
@@ -18,6 +18,6 @@ fi
 
 MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot <<SQL
 CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASS}';
-GRANT SELECT, INSERT, UPDATE, DELETE ON claudetask.* TO '${DB_USER}'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON schooltask.* TO '${DB_USER}'@'%';
 SQL
-echo "Usuario ${DB_USER} creado con SELECT, INSERT, UPDATE y DELETE sobre claudetask."
+echo "Usuario ${DB_USER} creado con SELECT, INSERT, UPDATE y DELETE sobre schooltask."

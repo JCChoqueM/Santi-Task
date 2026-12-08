@@ -163,7 +163,7 @@ class LoginController
         $router->render(
             'auth/crear',
             [
-                'titulo' => 'Crea tu cuenta en ClaudeTask',
+                'titulo' => 'Crea tu cuenta en SchoolTask',
                 'usuario' => $usuario,
                 'alertas' => $alertas
             ]
@@ -330,7 +330,7 @@ class LoginController
         $router->render(
             'auth/confirmar',
             [
-                'titulo' => 'Confirma tu cuenta ClaudeTask',
+                'titulo' => 'Confirma tu cuenta SchoolTask',
                 'alertas' => $alertas
             ]
         );

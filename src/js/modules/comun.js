@@ -1,4 +1,4 @@
-// Escapa texto antes de ponerlo en innerHTML (equivale a esc() de ClaudeTask)
+// Escapa texto antes de ponerlo en innerHTML (equivale a esc() de SchoolTask)
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -98,6 +98,26 @@ export function chipFecha(t) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
     <span>${esc(texto)}</span>
   </span>`;
+}
+
+export function chipMateria(m) {
+  if (!m || !m.nombre) return '';
+  const color = /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '#4f46e5';
+  return `<span class="materia-tag" data-color="${esc(color)}" title="Materia: ${esc(m.nombre)}">
+    <i class="materia-dot" aria-hidden="true"></i>
+    <span>${esc(m.nombre)}</span>
+  </span>`;
+}
+
+// Aplica la variable CSS --materia-color via CSSOM (cumple CSP estricta sin style="")
+export function aplicarColoresMateria(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll('[data-color]').forEach((el) => {
+    const c = el.dataset.color || '';
+    if (/^#[0-9a-f]{6}$/i.test(c)) {
+      el.style.setProperty('--materia-color', c);
+    }
+  });
 }
 
 // Hora del servidor "2026-11-05 05:15:12" -> hora local del navegador
